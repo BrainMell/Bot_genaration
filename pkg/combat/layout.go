@@ -75,19 +75,14 @@ var PlayerSlots = []Slot{
 // BEHIND the front-row players (Y=345/305, heads poke above the party line),
 // span the party width, and stay left of the no-man's land and above the panels.
 var SummonSlots = []Slot{
-	// 2026-09-15 QA (live render): slot row sat DIRECTLY behind the player
-	// columns (60 vs player 80, etc.) - a 75px summon vanished behind its
-	// 150px master and its hp bar + nameplate collided with the master's
-	// (label soup, E10 again). Slots now sit in the column GAPS and 23px
-	// higher, so the companion visibly peeks over the party line.
-	{40, 322},  // slot 0 - companion upper-left of the main player
-	{132, 322}, // slot 1 - behind, between P1/P2 columns
-	{210, 322}, // slot 2 - behind, between P2/P3 columns
-	{288, 322}, // slot 3 - behind the rightmost player
-	{84, 282},  // slot 4 - deep-left
-	{168, 282}, // slot 5 - deep-center-left
-	{246, 282}, // slot 6 - deep-center-right
-	{324, 282}, // slot 7 - deep-right
+	{60, 345},  // slot 0 - companion upper-left of the main player
+	{150, 345}, // slot 1 - behind, between P1/P2 columns
+	{240, 345}, // slot 2 - behind, between P2/P3 columns
+	{330, 345}, // slot 3 - behind the rightmost player
+	{105, 305}, // slot 4 - deep-left
+	{195, 305}, // slot 5 - deep-center-left
+	{285, 305}, // slot 6 - deep-center-right
+	{375, 305}, // slot 7 - deep-right
 }
 
 // EnemySlots - 8 slots in a staggered formation, all RIGHT of center (X ≥ 715).

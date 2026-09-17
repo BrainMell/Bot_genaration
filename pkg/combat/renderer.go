@@ -1014,14 +1014,8 @@ func GenerateCombatImage(c *gin.Context) {
 				if !collision {
 					break
 				}
-				// 2026-09-15 QA (PVE cluster zoom): pushing DOWN lands
-				// the shifted pill on its OWN hp bar (the pill's home
-				// spot is already barTop-2, so any downward move covers
-				// the bar it belongs to). Push UP into the open sky
-				// above the formation instead.
-				by -= pillH + passGap
-				if by < 64 { // keep below the rank banner
-					by += pillH + passGap
+				by += pillH + passGap // push down (toward the viewer, empty field)
+				if by > 452 {         // never slide into the UI panel zone
 					break
 				}
 			}
