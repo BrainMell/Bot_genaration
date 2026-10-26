@@ -343,7 +343,20 @@ func staggerRows(z groundZone, rows [][]float64, widths []float64) {
 // Returns nil when the background has no formation data (caller falls back
 // to the legacy slot tables + groundAdjustedY).
 func groundPlanFormation(bgFilename, side string, widths []float64) []Slot {
-        return groundPlanWithPasses(bgFilename, side, widths,
+        return groundPlanWithPasses(bgFilename, side, widths, 0,
+                []struct{ spread, gap float64 }{{1.0, 14}, {0.62, 6}, {0.45, 0}})
+}
+
+// groundPlanFormationShifted packs the side's widths into a zone shifted
+// right by `shift` px - used by the v2 left-rail HUD so party/summon sprites
+// never slide under the rail. The right edge is clamped to hudPartyX1Max so
+// the formation never crosses into the enemy half (tightest enemy zone
+// starts at x0=610; 540 keeps >=70px of no-man's land).
+func groundPlanFormationShifted(bgFilename, side string, widths []float64, shift float64) []Slot {
+        if shift <= 0 {
+                return groundPlanFormation(bgFilename, side, widths)
+        }
+        return groundPlanWithPasses(bgFilename, side, widths, shift,
                 []struct{ spread, gap float64 }{{1.0, 14}, {0.62, 6}, {0.45, 0}})
 }
 
@@ -352,6 +365,12 @@ func groundPlanFormation(bgFilename, side string, widths []float64) []Slot {
 // host a party by dense-packing it is too small for that party — the probe
 // must demand a swap instead of silently crushing everyone together.
 func groundFitsRoomy(bgFilename, side string, widths []float64) bool {
+        return groundFitsRoomyShifted(bgFilename, side, widths, 0)
+}
+
+// groundFitsRoomyShifted is the rail-aware probe used by the capacity swap
+// when the v2 HUD shifts the party/summon zones right.
+func groundFitsRoomyShifted(bgFilename, side string, widths []float64, shift float64) bool {
         if len(widths) == 0 {
                 return true
         }
@@ -360,16 +379,20 @@ func groundFitsRoomy(bgFilename, side string, widths []float64) bool {
         if z == nil || len(z.Rows) == 0 || z.X1 <= z.X0 {
                 return true // no formation data: never trigger a swap
         }
-        _, ok := packRows(*z, widths, 1.0, 14)
+        _, ok := packRows(hudShiftZone(*z, side, shift), widths, 1.0, 14)
         return ok
 }
 
-func groundPlanWithPasses(bgFilename, side string, widths []float64, passes []struct{ spread, gap float64 }) []Slot {
+func groundPlanWithPasses(bgFilename, side string, widths []float64, shift float64, passes []struct{ spread, gap float64 }) []Slot {
         entry := groundEntryFor(bgFilename)
         z := entry.groundFormationZone(side)
         if z == nil || len(z.Rows) == 0 || z.X1 <= z.X0 {
                 return nil
         }
+        // copy-then-shift: the ground map entry is CACHED globally, mutating it
+        // here would leak the shift into every later render.
+        zone := hudShiftZone(*z, side, shift)
+        z = &zone
         if len(widths) == 0 {
                 return []Slot{}
         }
@@ -389,6 +412,24 @@ func groundPlanWithPasses(bgFilename, side string, widths []float64, passes []st
         }
         staggerRows(*z, rows, widths)
         return flattenSlots(rows, *z)
+}
+
+// hudShiftZone copies a zone and shifts it right for the v2 rail (player and
+// summon sides only). shift <= 0 returns the zone unchanged.
+func hudShiftZone(z groundZone, side string, shift float64) groundZone {
+        if shift <= 0 || (side != "player" && side != "summon") {
+                return z
+        }
+        z.X0 += shift
+        if next := z.X1 + shift; next <= hudPartyX1Max {
+                z.X1 = next
+        } else {
+                z.X1 = hudPartyX1Max
+        }
+        if z.X1 <= z.X0 {
+                z.X1 = z.X0 + 1
+        }
+        return z
 }
 
 func flattenSlots(rows [][]float64, z groundZone) []Slot {
@@ -415,6 +456,12 @@ const (
 // Returns the overflow background filename when a side cannot fit
 // ("" = stay). Side counts are VISIBLE (rendered) combatants.
 func groundOverflowIfNeeded(bgFilename string, players, enemies, summons int, hasBoss bool) string {
+        return groundOverflowIfNeededShifted(bgFilename, players, enemies, summons, hasBoss, 0)
+}
+
+// groundOverflowIfNeededShifted probes with the v2 rail shift applied to the
+// party/summon zones so a stage that only fits WITHOUT the rail still swaps.
+func groundOverflowIfNeededShifted(bgFilename string, players, enemies, summons int, hasBoss bool, shift float64) string {
         entry := groundEntryFor(bgFilename)
         if entry == nil || entry.Formation.OverflowBackground == "" {
                 return ""
@@ -436,9 +483,9 @@ func groundOverflowIfNeeded(bgFilename string, players, enemies, summons int, ha
         }
         // Probe at ROOMY comfort only: a stage that needs dense packing is
         // too small for this party. Empty sides never block the probe.
-        if !groundFitsRoomy(bgFilename, "player", pw) ||
-                !groundFitsRoomy(bgFilename, "enemy", ew) ||
-                !groundFitsRoomy(bgFilename, "summon", sw) {
+        if !groundFitsRoomyShifted(bgFilename, "player", pw, shift) ||
+                !groundFitsRoomyShifted(bgFilename, "enemy", ew, 0) ||
+                !groundFitsRoomyShifted(bgFilename, "summon", sw, shift) {
                 return entry.Formation.OverflowBackground
         }
         return ""

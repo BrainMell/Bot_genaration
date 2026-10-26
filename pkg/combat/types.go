@@ -82,4 +82,10 @@ type CombatRequest struct {
         Background string   `json:"background"`
         Action     *Action  `json:"action,omitempty"` // optional - drives the animation
         Floor      int      `json:"floor,omitempty"`  // 💡 Abyss floor number - when >0, banner shows "FLOOR N" instead of rank
+        // HUD selector (2026-10-26 redesign, owner: "attach it to the left").
+        //   ""      legacy parchment player_state panels (unchanged default)
+        //   "v2"    left-attached rail + mirrored right rail in PvP (formation shifts right)
+        //   "v3"    compact bottom-left plate (same footprint as legacy panels)
+        //   "none"  clean battlefield - base frame for the Node ultimate videos
+        Hud string `json:"hud,omitempty"`
 }
