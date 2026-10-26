@@ -1,10 +1,13 @@
 package combat
 
 import (
+        "bytes"
+        "encoding/base64"
         "fmt"
         "image"
         "image/color"
         "image/draw"
+        "image/png"
         "log"
         "math"
         "os"
@@ -128,6 +131,62 @@ func GenerateCombatImage(c *gin.Context) {
 
         // Create Canvas
         dc := gg.NewContext(CANVAS_W, CANVAS_H)
+
+        // 💡 VFX LAYERS MODE (2026-10-26): when the ultimate-video pipeline asks
+        // for layers, combatant sprites (players / summons / enemies + their
+        // ground shadows) are diverted onto a TRANSPARENT overlay context
+        // instead of the scene, and the focus combatant (the ultimate's target,
+        // or the dashing caster) is additionally isolated onto its own layer.
+        // The response then carries: image = scene without combatants (bg),
+        // sprites = every non-focus combatant (RGBA), focus = the isolated
+        // combatant (RGBA), anchors = exact feet positions per combatant. Node
+        // composites bg -> ground fx -> sprites -> air fx, which finally gives
+        // under/over sprite layering for the summon circle + army-of-dead pit,
+        // and kills the old rectangular hideRegion patch artifacts.
+        vfxLayers := req.Vfx == "layers"
+        var sdc, fdc *gg.Context
+        type vfxAnchor struct {
+                Side  string  `json:"side"`
+                Index int     `json:"index"`
+                X     float64 `json:"x"`     // sprite center x
+                FeetY float64 `json:"feetY"` // ground line the sprite stands on
+                W     float64 `json:"w"`
+                H     float64 `json:"h"`
+        }
+        var vfxAnchors []vfxAnchor
+        if vfxLayers {
+                sdc = gg.NewContext(CANVAS_W, CANVAS_H)
+                if req.FocusSide != "" {
+                        fdc = gg.NewContext(CANVAS_W, CANVAS_H)
+                }
+                log.Printf("[combat-render] vfx layers mode: focus=%s/%d", req.FocusSide, req.FocusIndex)
+        }
+        layerCtx := func(side string, idx int) *gg.Context {
+                if fdc != nil && req.FocusSide == side && req.FocusIndex == idx {
+                        return fdc
+                }
+                return sdc
+        }
+        // shadowCtx: in classic mode shadows draw onto the scene (as always);
+        // in layers mode they follow their sprite onto the overlay so a sinking
+        // combatant takes its shadow with it.
+        shadowCtx := func(side string, idx int) *gg.Context {
+                if !vfxLayers {
+                        return dc
+                }
+                return layerCtx(side, idx)
+        }
+        // drawCombatant: single choke point for every combatant sprite draw.
+        drawCombatant := func(img image.Image, x, y int, side string, idx int, cx, feetY, w, h float64) {
+                if !vfxLayers {
+                        dc.DrawImage(img, x, y)
+                        return
+                }
+                if c := layerCtx(side, idx); c != nil {
+                        c.DrawImage(img, x, y)
+                }
+                vfxAnchors = append(vfxAnchors, vfxAnchor{Side: side, Index: idx, X: cx, FeetY: feetY, W: w, H: h})
+        }
 
         // 1. Background - FIXED
         assetsPath := "assets"
@@ -430,8 +489,11 @@ func GenerateCombatImage(c *gin.Context) {
 
         // Draw Mobs
         for _, mob := range mobQueue {
+                mobW := float64(mob.img.Bounds().Dx())
+                mobH := float64(mob.img.Bounds().Dy())
                 // Shadow (drawn FIRST, under everything) - at feet position
-                utils.DrawShadow(dc, mob.x+float64(mob.img.Bounds().Dx())/2, mob.y+float64(mob.img.Bounds().Dy())-2, float64(mob.img.Bounds().Dx())*0.6, 0.85)
+                // 💡 VFX LAYERS: the shadow follows its sprite onto the overlay
+                utils.DrawShadow(shadowCtx("enemy", mob.origIndex), mob.x+mobW/2, mob.y+mobH-2, mobW*0.6, 0.85)
                 // 💡 TURN INDICATOR: floating crystal above the attacker's head.
                 if isAttacker("enemy", mob.origIndex) {
                         cx := mob.x + float64(mob.img.Bounds().Dx())/2
@@ -444,7 +506,8 @@ func GenerateCombatImage(c *gin.Context) {
                         drawHitGlow(dc, mob.x+float64(mob.img.Bounds().Dx())/2, mob.y+float64(mob.img.Bounds().Dy())*0.5, float64(mob.img.Bounds().Dy())*0.62)
                 }
                 // Sprite
-                dc.DrawImage(mobImg, int(mob.x), int(mob.y))
+                // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                drawCombatant(mobImg, int(mob.x), int(mob.y), "enemy", mob.origIndex, mob.x+mobW/2, mob.y+mobH, mobW, mobH)
 
                 // ENEMY HP BAR - 💡 FIX 2026-09-11 (audit): the bare hp5 sliver
                 // floated with no track and shrank to a 1px red hairline at low HP
@@ -546,7 +609,8 @@ func GenerateCombatImage(c *gin.Context) {
                         sy := summonFeetY - float64(it.h)
 
                         // Shadow at feet
-                        utils.DrawShadow(dc, summonFeetX, summonFeetY-2, float64(it.w)*0.6, 0.85)
+                        // 💡 VFX LAYERS: shadow follows its sprite onto the overlay
+                        utils.DrawShadow(shadowCtx("summon", it.origIndex), summonFeetX, summonFeetY-2, float64(it.w)*0.6, 0.85)
 
                         // Turn indicator - floating crystal above head
                         if isAttacker("summon", it.origIndex) {
@@ -561,7 +625,8 @@ func GenerateCombatImage(c *gin.Context) {
                         }
 
                         // Sprite
-                        dc.DrawImage(summonImg, int(sx), int(sy))
+                        // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                        drawCombatant(summonImg, int(sx), int(sy), "summon", it.origIndex, summonFeetX, summonFeetY, float64(it.w), float64(it.h))
 
                         // HP bar
                         hpBarTopY := sy - 12
@@ -633,7 +698,8 @@ func GenerateCombatImage(c *gin.Context) {
                         sSpriteH := sSprite.Bounds().Dy()
                         sx := summonFeetX - float64(sSpriteW)/2
                         sy := summonFeetY - float64(sSpriteH)
-                        utils.DrawShadow(dc, summonFeetX, summonFeetY-2, float64(sSpriteW)*0.6, 0.85)
+                        // 💡 VFX LAYERS: shadow follows its sprite onto the overlay
+                        utils.DrawShadow(shadowCtx("summon", i), summonFeetX, summonFeetY-2, float64(sSpriteW)*0.6, 0.85)
                         if isAttacker("summon", i) {
                                 queueTurnCrystal(summonFeetX, sy, float64(sSpriteH))
                         }
@@ -643,7 +709,8 @@ func GenerateCombatImage(c *gin.Context) {
                                 pvpSummonImg = makeRedFlash(pvpSummonImg, hitFlashStrength)
                                 drawHitGlow(dc, summonFeetX, float64(sy)+float64(sSpriteH)*0.5, float64(sSpriteH)*0.62)
                         }
-                        dc.DrawImage(pvpSummonImg, int(sx), int(sy))
+                        // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                        drawCombatant(pvpSummonImg, int(sx), int(sy), "summon", i, summonFeetX, summonFeetY, float64(sSpriteW), float64(sSpriteH))
                         hpBarTopY := sy - 12
                         if summon.MaxHP > 0 && summon.CurrentHP > 0 {
                                 uiPath2 := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
@@ -747,7 +814,8 @@ func GenerateCombatImage(c *gin.Context) {
 
                         // Shadow at feet - wide flat ellipse (looks like ground shadow, doesn't overlap panel)
                         // rx = 60% of sprite width (wide), ry = 12px (flat). Total height = 24px.
-                        utils.DrawShadowEllipse(dc, float64(pos.x), float64(pos.y)-2, float64(sW)*0.6, 12, 0.85)
+                        // 💡 VFX LAYERS: shadow follows its sprite onto the overlay
+                        utils.DrawShadowEllipse(shadowCtx("player", i), float64(pos.x), float64(pos.y)-2, float64(sW)*0.6, 12, 0.85)
 
                         if isAttacker("player", i) {
                                 queueTurnCrystal(float64(pos.x), float64(drawY), float64(sH))
@@ -760,7 +828,8 @@ func GenerateCombatImage(c *gin.Context) {
                                 drawHitGlow(dc, float64(pos.x), float64(drawY)+float64(sH)*0.5, float64(sH)*0.62)
                         }
 
-                        dc.DrawImage(duelPlayerImg, drawX, drawY)
+                        // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                        drawCombatant(duelPlayerImg, drawX, drawY, "player", i, float64(pos.x), float64(pos.y), float64(sW), float64(sH))
 
                         // FIX 2026-09-11: duel summons had NO overhead HP bar and no
                         // nameplate (E3 showed both duelists bar-less while 1v1 humans
@@ -974,7 +1043,7 @@ func GenerateCombatImage(c *gin.Context) {
                         //
                         // Options_menu.png (right UI panel) is now PvP-only-skipped below
                         // so player 2 can use the right half of the canvas without overlap.
-                        drawPvPFighter := func(player Player, feetX, feetY int, flip bool, isAtk bool, isHit bool) {
+                        drawPvPFighter := func(player Player, feetX, feetY int, flip bool, isAtk bool, isHit bool, fighterIdx int) {
                                 var path string
                                 if player.Mode == "summon" && player.Species != "" {
                                         path = GetSummonSpritePath(player.Species, assetsPath)
@@ -1009,7 +1078,8 @@ func GenerateCombatImage(c *gin.Context) {
                                 drawY := feetY - sH
 
                                 // Shadow at feet - wide flat ellipse (looks like ground shadow, doesn't overlap panel)
-                                utils.DrawShadowEllipse(dc, float64(feetX), float64(feetY)-2, float64(sW)*0.6, 12, 0.85)
+                                // 💡 VFX LAYERS: shadow follows its sprite onto the overlay
+                                utils.DrawShadowEllipse(shadowCtx("player", fighterIdx), float64(feetX), float64(feetY)-2, float64(sW)*0.6, 12, 0.85)
 
                                 if isAtk {
                                         queueTurnCrystal(float64(feetX), float64(drawY), float64(sH))
@@ -1021,7 +1091,8 @@ func GenerateCombatImage(c *gin.Context) {
                                         drawHitGlow(dc, float64(feetX), float64(drawY)+float64(sH)*0.5, float64(sH)*0.62)
                                 }
 
-                                dc.DrawImage(sprite, drawX, drawY)
+                                // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                                drawCombatant(sprite, drawX, drawY, "player", fighterIdx, float64(feetX), float64(feetY), float64(sW), float64(sH))
 
                                 hpPercent := 0.0
                                 if player.MaxHP > 0 {
@@ -1054,7 +1125,7 @@ func GenerateCombatImage(c *gin.Context) {
                                 p1SpriteFile := GetCharacterSpriteFile(p.Class, p.SpriteIndex, assetsPath)
                                 p1Flip = flipForSide(filepath.Base(p1SpriteFile), true)
                         }
-                        drawPvPFighter(p, int(groundClampX(bgName, "player", 220)), pvp1v1FeetY, p1Flip, isAttacker("player", 0), isHitTarget("player", 0))
+                        drawPvPFighter(p, int(groundClampX(bgName, "player", 220)), pvp1v1FeetY, p1Flip, isAttacker("player", 0), isHitTarget("player", 0), 0)
                         if len(req.Players) > 1 {
                                 var p2Flip bool
                                 if req.Players[1].Mode == "summon" && req.Players[1].Species != "" {
@@ -1064,7 +1135,7 @@ func GenerateCombatImage(c *gin.Context) {
                                         p2SpriteFile := GetCharacterSpriteFile(req.Players[1].Class, req.Players[1].SpriteIndex, assetsPath)
                                         p2Flip = flipForSide(filepath.Base(p2SpriteFile), false)
                                 }
-                                drawPvPFighter(req.Players[1], int(groundClampX(bgName, "enemy", 800)), pvp1v1FeetY, p2Flip, isAttacker("player", 1), isHitTarget("player", 1))
+                                drawPvPFighter(req.Players[1], int(groundClampX(bgName, "enemy", 800)), pvp1v1FeetY, p2Flip, isAttacker("player", 1), isHitTarget("player", 1), 1)
                         }
                 } else if !(req.CombatType == "PVP" && len(req.Players) >= 2 && req.Players[0].Mode == "summon" && req.Players[0].Species != "" && req.Players[1].Mode == "summon" && req.Players[1].Species != "") {
                         // PVE: draw ALL players in formation on the battlefield.
@@ -1169,7 +1240,9 @@ func GenerateCombatImage(c *gin.Context) {
 
                         // Draw all players in Y-sorted order.
                         for _, pr := range playerQueue {
-                                utils.DrawShadow(dc, pr.feetX, pr.feetY-2, pr.spriteW*0.6, 0.85)
+                                prH := float64(pr.img.Bounds().Dy())
+                                // 💡 VFX LAYERS: shadow follows its sprite onto the overlay
+                                utils.DrawShadow(shadowCtx("player", pr.origIndex), pr.feetX, pr.feetY-2, pr.spriteW*0.6, 0.85)
                                 if isAttacker("player", pr.origIndex) {
                                         queueTurnCrystal(pr.feetX, pr.y, float64(pr.img.Bounds().Dy()))
                                 }
@@ -1179,7 +1252,8 @@ func GenerateCombatImage(c *gin.Context) {
                                         playerImg = makeRedFlash(playerImg, hitFlashStrength)
                                         drawHitGlow(dc, pr.feetX, float64(pr.y)+float64(pr.img.Bounds().Dy())*0.5, float64(pr.img.Bounds().Dy())*0.62)
                                 }
-                                dc.DrawImage(playerImg, int(pr.x), int(pr.y))
+                                // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                                drawCombatant(playerImg, int(pr.x), int(pr.y), "player", pr.origIndex, pr.feetX, pr.feetY, pr.spriteW, prH)
 
                                 hpBarTopY := pr.y - 12
                                 if pr.maxHP > 0 && pr.curHP > 0 {
@@ -1365,6 +1439,50 @@ func GenerateCombatImage(c *gin.Context) {
                         // Draw centered in the new 800x160 banner, shifted up 30px
                         dc.DrawStringAnchored(text, bx+bw/2, by+bh/2-30, 0.5, 0.5)
                 }
+        }
+
+        // 💡 VFX LAYERS (2026-10-26): layered response for the ultimate-video
+        // compositor - scene without combatants (jpeg), transparent combatants
+        // overlay (png), isolated focus combatant (png, optional) and exact
+        // per-combatant feet anchors. See the CombatRequest.Vfx docs in types.go.
+        if vfxLayers {
+                bgBuf, _, err := utils.EncodeImageToBufferFormat(dc.Image(), "jpeg", 88)
+                if err != nil {
+                        c.JSON(500, gin.H{"error": "layers: failed to encode background"})
+                        return
+                }
+                encPNG := func(src *gg.Context) (string, error) {
+                        if src == nil {
+                                return "", nil
+                        }
+                        var b bytes.Buffer
+                        if err := png.Encode(&b, src.Image()); err != nil {
+                                return "", err
+                        }
+                        return base64.StdEncoding.EncodeToString(b.Bytes()), nil
+                }
+                sprB64, err := encPNG(sdc)
+                if err != nil {
+                        c.JSON(500, gin.H{"error": "layers: failed to encode sprites"})
+                        return
+                }
+                focB64, err := encPNG(fdc)
+                if err != nil {
+                        c.JSON(500, gin.H{"error": "layers: failed to encode focus"})
+                        return
+                }
+                if vfxAnchors == nil {
+                        vfxAnchors = []vfxAnchor{}
+                }
+                c.JSON(200, gin.H{
+                        "w":       CANVAS_W,
+                        "h":       CANVAS_H,
+                        "image":   base64.StdEncoding.EncodeToString(bgBuf),
+                        "sprites": sprB64,
+                        "focus":   focB64,
+                        "anchors": vfxAnchors,
+                })
+                return
         }
 
         // Encode

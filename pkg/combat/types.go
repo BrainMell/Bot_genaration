@@ -88,4 +88,19 @@ type CombatRequest struct {
         //   "v3"    compact bottom-left plate (same footprint as legacy panels)
         //   "none"  clean battlefield - base frame for the Node ultimate videos
         Hud string `json:"hud,omitempty"`
+        // 💡 VFX LAYERS (2026-10-26, owner: "the player should have the summons
+        // circle under them ... for army of dead the hole the hands come out of
+        // should be under but the heads themselves should be over ... weird
+        // translucent rectangle where the monster was ... spell starting points
+        // not on the players"): when Vfx == "layers" the handler responds with a
+        // JSON payload = battle scene WITHOUT combatants + a transparent
+        // combatants overlay (+ the focus combatant isolated on its own layer)
+        // + exact per-combatant anchor rects. The Node ultimate-video compositor
+        // then draws GROUND fx (summon circles, rifts, cracks) under the
+        // fighters and AIR fx (hands, bolts, bursts) above them, with every
+        // origin pinned to the real sprite feet. Absent/empty = classic single
+        // image (unchanged legacy behavior).
+        Vfx        string `json:"vfx,omitempty"`
+        FocusSide  string `json:"focusSide,omitempty"`  // "player" | "enemy" | "summon" - combatant isolated into `focus`
+        FocusIndex int    `json:"focusIndex,omitempty"` // index into the focus side's roster array
 }
