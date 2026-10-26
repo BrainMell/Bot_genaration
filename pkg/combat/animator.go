@@ -346,6 +346,9 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
         spX, spY := 130.0, 110.0
 
         // Player anchor (left side) - same Y as enemies for symmetry
+        // 💡 HUD round 2 (2026-10-26): the medieval HUD is a corner plate now -
+        // sprites keep the natural formation in the animated lane too (the old
+        // left-rail shift is gone).
         playerAnchorX := enemyAnchorX - 560.0
         playerAnchorY := enemyAnchorY
 
@@ -693,7 +696,14 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
                 }
         }
 
-        // ── VFX overlay on target ──
+        // ── VFX overlay: originates at the ATTACKER and travels to the target ──
+        // 💡 FIX 2026-10-26 (owner: war stomp "didn't start from the position of
+        // the player... felt like a force of the background moving"): the effect
+        // used to just pop in centered on the target. Now frame 1 of the VFX
+        // spawns at the caster's true position and the burst lerps to the target
+        // across the 7 VFX frames (ease-out so the arrival reads punchy).
+        // Self-targeted actions (heals/buffs on the caster) collapse to the
+        // caster anchor - the effect plays ON the caster.
         if fs != nil && fs.vfxFrame > 0 && fs.vfxPath != "" && req.Action != nil {
                 vfxImg := loadVfxFrame(fs.vfxPath, fs.vfxFrame, assetsPath)
                 if vfxImg != nil {
@@ -701,11 +711,28 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
                         targetPos := getEntityPosition(req, req.Action.TargetSide, req.Action.TargetIndex,
                                 playerAnchorX, playerAnchorY, enemyAnchorX, enemyAnchorY, summonAnchorX, summonAnchorY, spX, spY)
                         if targetPos != nil {
-                                // Scale VFX to ~200px wide, center on target's center
+                                // Caster position (falls back to the target = in-place burst
+                                // when the attacker has no resolvable position).
+                                casterPos := getEntityPosition(req, req.Action.AttackerSide, req.Action.AttackerIndex,
+                                        playerAnchorX, playerAnchorY, enemyAnchorX, enemyAnchorY, summonAnchorX, summonAnchorY, spX, spY)
+                                ox, oy := targetPos.x, targetPos.y
+                                if casterPos != nil {
+                                        t := float64(fs.vfxFrame-1) / 6.0 // VFX frames 1..7 → 0..1
+                                        if t < 0 {
+                                                t = 0
+                                        }
+                                        if t > 1 {
+                                                t = 1
+                                        }
+                                        te := 1 - (1-t)*(1-t) // ease-out quad
+                                        ox = casterPos.x + (targetPos.x-casterPos.x)*te
+                                        oy = casterPos.y + (targetPos.y-casterPos.y)*te
+                                }
+                                // Scale VFX to ~240px wide, center on the travel position
                                 vfxW := 240
                                 vfxImg = imaging.Resize(vfxImg, vfxW, 0, imaging.NearestNeighbor)
-                                vx := targetPos.x + 80 - float64(vfxW)/2 // center on sprite (assume ~80px center offset)
-                                vy := targetPos.y - 40
+                                vx := ox + 80 - float64(vfxW)/2 // sprite centers sit ~80px right of the anchor
+                                vy := oy - 40
                                 dc.DrawImage(vfxImg, int(vx), int(vy))
                         }
                 }
@@ -731,7 +758,7 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
                 drawImage(uiPath("heart.png"), -678, 209, 38, 47)
                 drawImage(uiPath("mana.png"), -673, 256, 29, 44)
         }
-        if req.Hud != "none" {
+        if req.Hud != "none" && req.Hud != "none-v2" {
                 drawImage(uiPath("banner.png"), -582, -410, 800, 160)
         }
 
@@ -751,7 +778,7 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
         }
 
         // ── Banner text ──
-        if req.Hud != "none" && (req.Rank != "" || len(req.Players) > 0) {
+        if req.Hud != "none" && req.Hud != "none-v2" && (req.Rank != "" || len(req.Players) > 0) {
                 text := req.Rank
                 if text == "" && len(req.Players) > 0 {
                         text = req.Players[0].AdventurerRank
@@ -770,6 +797,23 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
                         bx, by := float64(normX(-582)), float64(normY(-410))
                         bw, bh := 800.0, 160.0
                         dc.DrawStringAnchored(text, bx+bw/2, by+bh/2-30, 0.5, 0.5)
+                }
+        }
+
+        // 💡 HUD V2 (2026-10-26): redesigned rail drawn LAST on every animated
+        // frame - above sprites, VFX and captions - so effects can never bake
+        // over the hub (owner: "the vfx was initially overlaying the hub").
+        // Same gating as the static card: v2 (PvE formation already shifted
+        // above) or v3; legacy/none/none-v2 skip it.
+        if (req.Hud == "v2" || req.Hud == "v3") && req.CombatType != "PVP" {
+                if hudPaint := buildHudFace(assetsPath); hudPaint != nil && len(req.Players) > 0 {
+                        acting0 := req.Action != nil && req.Action.AttackerSide == "player" && req.Action.AttackerIndex == 0
+                        acting1 := req.Action != nil && req.Action.AttackerSide == "player" && req.Action.AttackerIndex == 1
+                        if req.Hud == "v2" {
+                                drawBattleHUDV2(dc, *req, assetsPath, hudPaint, acting0, acting1)
+                        } else {
+                                drawBattleHUDV3(dc, *req, assetsPath, hudPaint, acting0, acting1)
+                        }
                 }
         }
 

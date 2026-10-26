@@ -168,13 +168,10 @@ func GenerateCombatImage(c *gin.Context) {
         // the arena swap TOGGLE mid-fight as enemies died ("the background
         // changes between turns and then returns to normal"). Roster counts are
         // constant for the whole fight, so the arena is chosen ONCE.
-        // 💡 HUD V2 (2026-10-26): the left rail shifts the party/summon zones
-        // right, so the capacity probe must judge the SHIFTED zone - a stage
-        // that only fits without the rail still swaps to the overflow arena.
+        // 💡 HUD round 2 (2026-10-26): the corner plate needs no sprite dodging,
+        // so the formation shift is GONE - every battle renders the natural
+        // formation again. The shift-aware probes stay; they now always see 0.
         hudShift := 0.0
-        if req.Hud == "v2" {
-                hudShift = hudRailShiftW
-        }
         if req.CombatType != "PVP" {
                 visP, _, visS, hasBoss := countVisibleCombatants(req)
                 if suggest := groundOverflowIfNeededShifted(filepath.Base(bgPath), visP, len(req.Enemies), visS, hasBoss, hudShift); suggest != "" {
@@ -710,11 +707,11 @@ func GenerateCombatImage(c *gin.Context) {
                 pvpSummonFeetY := int(groundPvpFeetY(bgName))
                 // 💀 GROUND MAP (2026-09-20): fixed duel X clamped into the
                 // background's standable player/enemy zones (cave-safe).
-                // 💡 HUD V2 (2026-10-26): duelists shift AWAY from the rails
-                // (P1 right, P2 left) so neither slides under a HUD rail.
+                // 💡 HUD round 2 (2026-10-26): the corner plate needs no sprite
+                // dodging - duelists keep the classic 220/800 positions.
                 pvpSummonPositions := []struct{ x, y int }{
-                        {int(groundClampX(bgName, "player", hudShiftForPvP1(220))), pvpSummonFeetY},
-                        {int(groundClampX(bgName, "enemy", hudShiftForPvP2(800))), pvpSummonFeetY},
+                        {int(groundClampX(bgName, "player", 220)), pvpSummonFeetY},
+                        {int(groundClampX(bgName, "enemy", 800)), pvpSummonFeetY},
                 }
 
                 for i, pos := range pvpSummonPositions {
@@ -842,7 +839,7 @@ func GenerateCombatImage(c *gin.Context) {
         // Actions are chosen with chat commands, the drawn buttons were dead art.
         // 💡 HUD "none" (2026-10-26): the rank banner drops too - the ultimate
         // video draws its own title banner over the base frame. v2/v3 KEEP it.
-        if req.Hud != "none" {
+        if req.Hud != "none" && req.Hud != "none-v2" {
                 drawImage(uiPath("banner.png"), -582, -410, 800, 160)
         }
 
@@ -1057,7 +1054,7 @@ func GenerateCombatImage(c *gin.Context) {
                                 p1SpriteFile := GetCharacterSpriteFile(p.Class, p.SpriteIndex, assetsPath)
                                 p1Flip = flipForSide(filepath.Base(p1SpriteFile), true)
                         }
-                        drawPvPFighter(p, int(groundClampX(bgName, "player", hudShiftForPvP1(220))), pvp1v1FeetY, p1Flip, isAttacker("player", 0), isHitTarget("player", 0))
+                        drawPvPFighter(p, int(groundClampX(bgName, "player", 220)), pvp1v1FeetY, p1Flip, isAttacker("player", 0), isHitTarget("player", 0))
                         if len(req.Players) > 1 {
                                 var p2Flip bool
                                 if req.Players[1].Mode == "summon" && req.Players[1].Species != "" {
@@ -1067,7 +1064,7 @@ func GenerateCombatImage(c *gin.Context) {
                                         p2SpriteFile := GetCharacterSpriteFile(req.Players[1].Class, req.Players[1].SpriteIndex, assetsPath)
                                         p2Flip = flipForSide(filepath.Base(p2SpriteFile), false)
                                 }
-                                drawPvPFighter(req.Players[1], int(groundClampX(bgName, "enemy", hudShiftForPvP2(800))), pvp1v1FeetY, p2Flip, isAttacker("player", 1), isHitTarget("player", 1))
+                                drawPvPFighter(req.Players[1], int(groundClampX(bgName, "enemy", 800)), pvp1v1FeetY, p2Flip, isAttacker("player", 1), isHitTarget("player", 1))
                         }
                 } else if !(req.CombatType == "PVP" && len(req.Players) >= 2 && req.Players[0].Mode == "summon" && req.Players[0].Species != "" && req.Players[1].Mode == "summon" && req.Players[1].Species != "") {
                         // PVE: draw ALL players in formation on the battlefield.
@@ -1336,7 +1333,7 @@ func GenerateCombatImage(c *gin.Context) {
         }
 
         // 7. Banner Text (Overlaid ON the banner) - FIXED
-        if req.Hud != "none" && (req.Rank != "" || len(req.Players) > 0 || req.Floor > 0) {
+        if req.Hud != "none" && req.Hud != "none-v2" && (req.Rank != "" || len(req.Players) > 0 || req.Floor > 0) {
                 var text string
 
                 // 💡 Abyss floor: show "FLOOR N" when Floor > 0
