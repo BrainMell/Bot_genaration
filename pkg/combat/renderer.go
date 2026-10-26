@@ -177,6 +177,16 @@ func GenerateCombatImage(c *gin.Context) {
                 return layerCtx(side, idx)
         }
         // drawCombatant: single choke point for every combatant sprite draw.
+        // 💡 MULTI-TARGET CUTOUTS (2026-10-26, owner: "fix up the vfx for
+        // individual and multiple opponents - instead of pulling down a cut out
+        // of the sprite and the background just grab the individual or multiple
+        // enemy sprites and affect them"): every combatant is ALSO drawn onto
+        // its own transparent context; the response carries each cutout (cropped
+        // to the sprite box, base64 PNG) alongside its anchor. The Node
+        // compositor tints/flashes these REAL per-fighter sprites for single
+        // targets and whole enemy rosters - no more rectangle patches sampled
+        // from the flattened frame (sprite+background together).
+        cutMap := map[string]*gg.Context{}
         drawCombatant := func(img image.Image, x, y int, side string, idx int, cx, feetY, w, h float64) {
                 if !vfxLayers {
                         dc.DrawImage(img, x, y)
@@ -185,6 +195,13 @@ func GenerateCombatImage(c *gin.Context) {
                 if c := layerCtx(side, idx); c != nil {
                         c.DrawImage(img, x, y)
                 }
+                key := fmt.Sprintf("%s|%d", side, idx)
+                cc := cutMap[key]
+                if cc == nil {
+                        cc = gg.NewContext(CANVAS_W, CANVAS_H)
+                        cutMap[key] = cc
+                }
+                cc.DrawImage(img, x, y)
                 vfxAnchors = append(vfxAnchors, vfxAnchor{Side: side, Index: idx, X: cx, FeetY: feetY, W: w, H: h})
         }
 
@@ -1474,6 +1491,56 @@ func GenerateCombatImage(c *gin.Context) {
                 if vfxAnchors == nil {
                         vfxAnchors = []vfxAnchor{}
                 }
+                // per-combatant cutouts, aligned 1:1 with the anchors they were
+                // drawn from. Cropped to the sprite box (+10px pad) so each PNG
+                // stays small; x/y is the crop origin in canvas space so Node
+                // can place the cutout back EXACTLY over its fighter.
+                type vfxCut struct {
+                        Side  string  `json:"side"`
+                        Index int     `json:"index"`
+                        X     float64 `json:"x"`
+                        Y     float64 `json:"y"`
+                        W     float64 `json:"w"`
+                        H     float64 `json:"h"`
+                        PNG   string  `json:"png"`
+                }
+                vfxCuts := make([]vfxCut, 0, len(vfxAnchors))
+                for _, a := range vfxAnchors {
+                        cc := cutMap[fmt.Sprintf("%s|%d", a.Side, a.Index)]
+                        if cc == nil {
+                                continue
+                        }
+                        pad := 10.0
+                        aw, ah := math.Max(a.W, 24), math.Max(a.H, 24)
+                        x0 := int(math.Max(0, a.X-aw/2-pad))
+                        y0 := int(math.Max(0, a.FeetY-ah-pad))
+                        x1 := int(math.Min(float64(CANVAS_W), a.X+aw/2+pad))
+                        y1 := int(math.Min(float64(CANVAS_H), a.FeetY+pad))
+                        if x1-x0 < 4 || y1-y0 < 4 {
+                                continue
+                        }
+                        sub, ok := cc.Image().(interface {
+                                SubImage(r image.Rectangle) image.Image
+                        })
+                        var cutImg image.Image
+                        if ok {
+                                cutImg = sub.SubImage(image.Rect(x0, y0, x1, y1))
+                        } else {
+                                cutImg = cc.Image()
+                                x0, y0 = 0, 0
+                                x1, y1 = CANVAS_W, CANVAS_H
+                        }
+                        var cb bytes.Buffer
+                        if err := png.Encode(&cb, cutImg); err != nil {
+                                continue
+                        }
+                        vfxCuts = append(vfxCuts, vfxCut{
+                                Side: a.Side, Index: a.Index,
+                                X: float64(x0), Y: float64(y0),
+                                W: float64(x1 - x0), H: float64(y1 - y0),
+                                PNG: base64.StdEncoding.EncodeToString(cb.Bytes()),
+                        })
+                }
                 c.JSON(200, gin.H{
                         "w":       CANVAS_W,
                         "h":       CANVAS_H,
@@ -1481,6 +1548,7 @@ func GenerateCombatImage(c *gin.Context) {
                         "sprites": sprB64,
                         "focus":   focB64,
                         "anchors": vfxAnchors,
+                        "cuts":    vfxCuts,
                 })
                 return
         }
