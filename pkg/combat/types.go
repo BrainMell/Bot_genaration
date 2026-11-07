@@ -87,6 +87,9 @@ type CombatRequest struct {
         //   "v2"    left-attached rail + mirrored right rail in PvP (formation shifts right)
         //   "v3"    compact bottom-left plate (same footprint as legacy panels)
         //   "none"  clean battlefield - base frame for the Node ultimate videos
+        //   "none-clean"  "none" PLUS no overhead HP bars / nameplate pills - the Node
+        //                 HUD v4 battle card owns all unit UI (owner 2026-11-06: the old
+        //                 bars showed alongside the new plate; "remove it")
         Hud string `json:"hud,omitempty"`
         // 💡 VFX LAYERS (2026-10-26, owner: "the player should have the summons
         // circle under them ... for army of dead the hole the hands come out of

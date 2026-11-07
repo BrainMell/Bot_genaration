@@ -118,6 +118,19 @@ func GenerateCombatImage(c *gin.Context) {
                 return
         }
 
+        // 💡 HUD 2026-11-06 (owner card audit: "you see the old hp bar onto the enemies
+        // and player? It's there along side the new one... remove it"): "none-clean" =
+        // the Node HUD v4 battle card's layer request. Identical to "none" (clean
+        // battlefield, no HUD chrome) PLUS no legacy overhead HP bars / nameplate
+        // pills — the Node compositor owns ALL unit UI on that card (compact plate
+        // bottom-left; unit bars are deliberately gone for a clean cinematic field).
+        // Normalized to "none" immediately so every existing none-path keeps working;
+        // cleanUnits gates the five pill/bar painter sites below.
+        cleanUnits := req.Hud == "none-clean"
+        if cleanUnits {
+                req.Hud = "none"
+        }
+
         // Debug log for req.Action. If nil, turn crystal falls back to player[0].
         if req.Action != nil {
                 log.Printf("[combat-render] Action present: attackerSide=%s attackerIndex=%d targetSide=%s targetIndex=%d combatType=%s",
@@ -526,25 +539,26 @@ func GenerateCombatImage(c *gin.Context) {
                 // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
                 drawCombatant(mobImg, int(mob.x), int(mob.y), "enemy", mob.origIndex, mob.x+mobW/2, mob.y+mobH, mobW, mobH)
 
-                // ENEMY HP BAR - 💡 FIX 2026-09-11 (audit): the bare hp5 sliver
-                // floated with no track and shrank to a 1px red hairline at low HP
-                // ("HP bar texture too low/too small"). Now: fixed-width dark
-                // track + border, hp5 fill clipped to remaining HP inside it.
-                hpBarTopY := mob.y - 15
-                if mob.hpPercent > 0 {
-                        uiPath := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
-                        hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
-                        if err == nil {
-                                bx := mob.x + (float64(mob.img.Bounds().Dx())-100.0)/2
-                                by := mob.y - 15
-                                hpBarTopY = by
-                                drawOverheadHPBar(dc, bx, by, 100, 12, mob.hpPercent, hpBarImg)
+                // ENEMY HP BAR + nameplate pill — SKIPPED in none-clean mode (Node HUD v4 card
+                // owns all unit UI; owner 2026-11-06: "the old hp bar onto the enemies and
+                // player... remove it").
+                if !cleanUnits {
+                        hpBarTopY := mob.y - 15
+                        if mob.hpPercent > 0 {
+                                uiPath := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
+                                hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
+                                if err == nil {
+                                        bx := mob.x + (float64(mob.img.Bounds().Dx())-100.0)/2
+                                        by := mob.y - 15
+                                        hpBarTopY = by
+                                        drawOverheadHPBar(dc, bx, by, 100, 12, mob.hpPercent, hpBarImg)
+                                }
                         }
-                }
 
-                // Nameplate pill above HP bar - queued for the collision pass
-                cx := mob.x + float64(mob.img.Bounds().Dx())/2
-                pillQueue = append(pillQueue, pillItem{cx: cx, bottomY: hpBarTopY - 2, name: mob.name})
+                        // Nameplate pill above HP bar - queued for the collision pass
+                        cx := mob.x + float64(mob.img.Bounds().Dx())/2
+                        pillQueue = append(pillQueue, pillItem{cx: cx, bottomY: hpBarTopY - 2, name: mob.name})
+                }
         }
 
         // 💡 Summoner System: Draw summoned allies.
@@ -645,29 +659,31 @@ func GenerateCombatImage(c *gin.Context) {
                         // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
                         drawCombatant(summonImg, int(sx), int(sy), "summon", it.origIndex, summonFeetX, summonFeetY, float64(it.w), float64(it.h))
 
-                        // HP bar
-                        hpBarTopY := sy - 12
-                        if it.maxHP > 0 && it.curHP > 0 {
-                                uiPath2 := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
-                                hpBarImg, err := utils.LoadImage(uiPath2("hp5.png"))
-                                if err == nil {
-                                        barW := 70.0
-                                        barH := 10.0
-                                        hpPerc := float64(it.curHP) / float64(it.maxHP)
-                                        currentBarW := int(barW * hpPerc)
-                                        if currentBarW < 1 {
-                                                currentBarW = 1
+                        // HP bar + nameplate pill — skipped in none-clean mode (Node HUD v4 card)
+                        if !cleanUnits {
+                                hpBarTopY := sy - 12
+                                if it.maxHP > 0 && it.curHP > 0 {
+                                        uiPath2 := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
+                                        hpBarImg, err := utils.LoadImage(uiPath2("hp5.png"))
+                                        if err == nil {
+                                                barW := 70.0
+                                                barH := 10.0
+                                                hpPerc := float64(it.curHP) / float64(it.maxHP)
+                                                currentBarW := int(barW * hpPerc)
+                                                if currentBarW < 1 {
+                                                        currentBarW = 1
+                                                }
+                                                hpBarImg = imaging.Resize(hpBarImg, currentBarW, int(barH), imaging.NearestNeighbor)
+                                                bx := summonFeetX - barW/2
+                                                by := sy - 12
+                                                hpBarTopY = by
+                                                dc.DrawImage(hpBarImg, int(bx), int(by))
                                         }
-                                        hpBarImg = imaging.Resize(hpBarImg, currentBarW, int(barH), imaging.NearestNeighbor)
-                                        bx := summonFeetX - barW/2
-                                        by := sy - 12
-                                        hpBarTopY = by
-                                        dc.DrawImage(hpBarImg, int(bx), int(by))
                                 }
-                        }
 
-                        // Nameplate pill above HP bar - queued for the collision pass
-                        pillQueue = append(pillQueue, pillItem{cx: summonFeetX, bottomY: hpBarTopY - 2, name: it.name})
+                                // Nameplate pill above HP bar - queued for the collision pass
+                                pillQueue = append(pillQueue, pillItem{cx: summonFeetX, bottomY: hpBarTopY - 2, name: it.name})
+                        }
                 }
         } // end if combatType != "PVP"
 
@@ -856,19 +872,22 @@ func GenerateCombatImage(c *gin.Context) {
                         if player.MaxHP > 0 {
                                 hpPercent = math.Max(0, math.Min(1, float64(player.CurrentHP)/float64(player.MaxHP)))
                         }
-                        if hpBarImg, err := utils.LoadImage(filepath.Join(assetsPath, "rpgasset", "ui", "hp5.png")); err == nil && hpPercent > 0 {
-                                barW := int(100 * hpPercent)
-                                if barW < 1 {
-                                        barW = 1
+                        // HP bar + duel nameplate — skipped in none-clean mode (Node HUD v4 card)
+                        if !cleanUnits {
+                                if hpBarImg, err := utils.LoadImage(filepath.Join(assetsPath, "rpgasset", "ui", "hp5.png")); err == nil && hpPercent > 0 {
+                                        barW := int(100 * hpPercent)
+                                        if barW < 1 {
+                                                barW = 1
+                                        }
+                                        hpBarImg = imaging.Resize(hpBarImg, barW, 10, imaging.NearestNeighbor)
+                                        dc.DrawImage(hpBarImg, drawX+10, drawY-15)
                                 }
-                                hpBarImg = imaging.Resize(hpBarImg, barW, 10, imaging.NearestNeighbor)
-                                dc.DrawImage(hpBarImg, drawX+10, drawY-15)
+                                duelName := player.Name
+                                if duelName == "" {
+                                        duelName = player.Species
+                                }
+                                pillQueue = append(pillQueue, pillItem{cx: float64(pos.x), bottomY: float64(drawY) - 18, name: duelName})
                         }
-                        duelName := player.Name
-                        if duelName == "" {
-                                duelName = player.Species
-                        }
-                        pillQueue = append(pillQueue, pillItem{cx: float64(pos.x), bottomY: float64(drawY) - 18, name: duelName})
                 }
         }
 
@@ -1115,11 +1134,14 @@ func GenerateCombatImage(c *gin.Context) {
                                 if player.MaxHP > 0 {
                                         hpPercent = math.Max(0, math.Min(1, float64(player.CurrentHP)/float64(player.MaxHP)))
                                 }
-                                hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
-                                if err == nil && hpPercent > 0 {
-                                        // 💡 FIX 2026-09-11: fixed 100px track + border so the bar
-                                        // no longer collapses to a floating hairline at low HP.
-                                        drawOverheadHPBar(dc, float64(drawX+10), float64(drawY-15), 100, 10, hpPercent, hpBarImg)
+                                // overhead bar — skipped in none-clean mode (Node HUD v4 card)
+                                if !cleanUnits {
+                                        hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
+                                        if err == nil && hpPercent > 0 {
+                                                // 💡 FIX 2026-09-11: fixed 100px track + border so the bar
+                                                // no longer collapses to a floating hairline at low HP.
+                                                drawOverheadHPBar(dc, float64(drawX+10), float64(drawY-15), 100, 10, hpPercent, hpBarImg)
+                                        }
                                 }
                         }
 
@@ -1272,19 +1294,22 @@ func GenerateCombatImage(c *gin.Context) {
                                 // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
                                 drawCombatant(playerImg, int(pr.x), int(pr.y), "player", pr.origIndex, pr.feetX, pr.feetY, pr.spriteW, prH)
 
-                                hpBarTopY := pr.y - 12
-                                if pr.maxHP > 0 && pr.curHP > 0 {
-                                        hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
-                                        if err == nil {
-                                                hpPerc := float64(pr.curHP) / float64(pr.maxHP)
-                                                bx := pr.feetX - 40
-                                                by := pr.y - 12
-                                                hpBarTopY = by
-                                                // 💡 FIX 2026-09-11: fixed 80px track + border.
-                                                drawOverheadHPBar(dc, bx, by, 80, 10, hpPerc, hpBarImg)
+                                // HP bar + nameplate pill — skipped in none-clean mode (Node HUD v4 card)
+                                if !cleanUnits {
+                                        hpBarTopY := pr.y - 12
+                                        if pr.maxHP > 0 && pr.curHP > 0 {
+                                                hpBarImg, err := utils.LoadImage(uiPath("hp5.png"))
+                                                if err == nil {
+                                                        hpPerc := float64(pr.curHP) / float64(pr.maxHP)
+                                                        bx := pr.feetX - 40
+                                                        by := pr.y - 12
+                                                        hpBarTopY = by
+                                                        // 💡 FIX 2026-09-11: fixed 80px track + border.
+                                                        drawOverheadHPBar(dc, bx, by, 80, 10, hpPerc, hpBarImg)
+                                                }
                                         }
+                                        pillQueue = append(pillQueue, pillItem{cx: pr.feetX, bottomY: hpBarTopY - 2, name: pr.name})
                                 }
-                                pillQueue = append(pillQueue, pillItem{cx: pr.feetX, bottomY: hpBarTopY - 2, name: pr.name})
                         }
 
                         // Main player (player[0]) name inside the left UI panel top strip.
