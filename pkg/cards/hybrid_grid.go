@@ -52,6 +52,8 @@ type HybridCardInput struct {
 	Name     string `json:"name"`
 	Tier     string `json:"tier"`
 	Animated bool   `json:"animated"`
+	// Task 34: pass-through per-tile sub-label (Location / Id) to the grid.
+	Sub      string `json:"sub"`
 }
 
 // downloadedCard - internal struct tracking each card's local file + animation flag.
@@ -299,6 +301,7 @@ func GenerateHybridGrid(c *gin.Context) {
 			LocalPath: cards[i].Path,
 			Name:      input.Name,
 			Tier:      input.Tier,
+			Sub:       input.Sub,
 		}
 	}
 
