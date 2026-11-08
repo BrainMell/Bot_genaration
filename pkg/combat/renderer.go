@@ -310,15 +310,21 @@ func GenerateCombatImage(c *gin.Context) {
         // Asset: assets/rpgasset/ui/crystal.png (owner-supplied pixel art).
         var crystalQueue []struct {
                 cx, headTopY, spriteH float64
+                hasWorldNameplate bool
         }
         crystalSrc, crystalLoadErr := utils.LoadImage(filepath.Join(assetsPath, "rpgasset", "ui", "crystal.png"))
         if crystalLoadErr != nil {
                 log.Printf("[combat-render] turn crystal asset missing (%v) - turn indicator disabled", crystalLoadErr)
         }
-        queueTurnCrystal := func(cx, headTopY, spriteH float64) {
+        queueTurnCrystal := func(cx, headTopY, spriteH float64, worldNameplate ...bool) {
+                hasWorldNameplate := true
+                if len(worldNameplate) > 0 {
+                        hasWorldNameplate = worldNameplate[0]
+                }
                 crystalQueue = append(crystalQueue, struct {
                         cx, headTopY, spriteH float64
-                }{cx, headTopY, spriteH})
+                        hasWorldNameplate bool
+                }{cx, headTopY, spriteH, hasWorldNameplate})
         }
         // isAttacker checks if the entity at (side, index) is the active attacker.
         // When req.Action is nil (static PvE renders), falls back to highlighting
@@ -746,22 +752,8 @@ func GenerateCombatImage(c *gin.Context) {
                         drawCombatant(pvpSummonImg, int(sx), int(sy), "summon", i, summonFeetX, summonFeetY, float64(sSpriteW), float64(sSpriteH))
                         hpBarTopY := sy - 12
                         if summon.MaxHP > 0 && summon.CurrentHP > 0 {
-                                uiPath2 := func(f string) string { return filepath.Join(assetsPath, "rpgasset", "ui", f) }
-                                hpBarImg, err := utils.LoadImage(uiPath2("hp5.png"))
-                                if err == nil {
-                                        barW := 70.0
-                                        barH := 10.0
-                                        hpPerc := float64(summon.CurrentHP) / float64(summon.MaxHP)
-                                        currentBarW := int(barW * hpPerc)
-                                        if currentBarW < 1 {
-                                                currentBarW = 1
-                                        }
-                                        hpBarImg = imaging.Resize(hpBarImg, currentBarW, int(barH), imaging.NearestNeighbor)
-                                        bx := summonFeetX - barW/2
-                                        by := sy - 12
-                                        hpBarTopY = by
-                                        dc.DrawImage(hpBarImg, int(bx), int(by))
-                                }
+                                hpPerc := math.Max(0, math.Min(1, float64(summon.CurrentHP)/float64(summon.MaxHP)))
+                                drawOverheadHPBar(dc, summonFeetX-40, hpBarTopY, 80, 10, hpPerc, nil)
                         }
                         summonName := summon.Name
                         if summonName == "" {
@@ -1118,7 +1110,10 @@ func GenerateCombatImage(c *gin.Context) {
                                 utils.DrawShadowEllipse(shadowCtx("player", fighterIdx), float64(feetX), float64(feetY)-2, float64(sW)*0.6, 12, 0.85)
 
                                 if isAtk {
-                                        queueTurnCrystal(float64(feetX), float64(drawY), float64(sH))
+                                        // PvP fighter names are in the mirrored HUD panels,
+                                        // not overhead pills. Tell the crystal pass not to
+                                        // reserve an extra nameplate-height gap above them.
+                                        queueTurnCrystal(float64(feetX), float64(drawY), float64(sH), false)
                                 }
 
                                 // 🔴 HIT FLASH: this duelist just took damage

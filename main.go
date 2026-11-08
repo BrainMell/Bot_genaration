@@ -210,12 +210,11 @@ func main() {
         // Core Image Rendering Endpoints
         api.POST("/combat", combat.GenerateCombatImage)
         api.POST("/combat/animated", combat.GenerateAnimatedCombat) // NEW 2026-07-29: animated MP4 with VFX + sprite reactions
+        api.POST("/combat/summon-card.gif", combat.GenerateSummonCardGIF) // Summon-card combat animation: genuine GIF bytes, no MP4 conversion
         api.POST("/combat/endscreen", combat.GenerateEndScreen)
         api.POST("/combat/splash", combat.GenerateBossSplash)
         api.POST("/hunt/card", combat.GenerateHuntCard) // NEW 2026-07-29: hunting image card
         api.POST("/cards/portrait", combat.GeneratePortraitCard) // NEW 2026-09-12: DUEL/QUEST portrait event cards
-        api.POST("/summons/roster", combat.GenerateSummonRosterGIF) // NEW 2026-08-03: animated summon roster GIF
-        api.POST("/summons/detail", combat.GenerateSummonDetailGIF) // NEW 2026-08-04: single summon detail GIF
         api.POST("/ludo", ludo.RenderBoard)
         api.POST("/ttt", ttt.RenderBoard)
         api.POST("/ttt/leaderboard", ttt.RenderLeaderboard)
