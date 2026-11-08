@@ -278,7 +278,7 @@ func s10Skillup(req *portraitRequest) *gg.Context {
 
         // great shield with skill art (ROUND-22); initials stay as fallback
         cardstyle.Shield(dc, W/2, 300, 210, 240, cardstyle.Hex(0x581520), p.Accent, 3.4)
-        if !styledSkillIcon(dc, req.SkillIcon, W/2, 290, 68) {
+        if !styledSkillIcon(dc, req.Icon, W/2, 290, 68) {
                 initials := initialLetters(cardstyle.Sanitize(req.SkillName))
                 cardstyle.Text(dc, cardstyle.FtCinzelDec, 56, initials, W/2, 286, p.Accent, 0.5, 0.5, 140, 22)
         }

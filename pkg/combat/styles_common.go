@@ -13,8 +13,9 @@ import (
         _ "image/jpeg"
         "strings"
 
+	"image-service/pkg/utils"
+
         "image-service/pkg/cardstyle"
-        "image-service/pkg/utils"
 
         "github.com/fogleman/gg"
         "github.com/gin-gonic/gin"
@@ -30,12 +31,8 @@ import (
 // styled variants; the clip+cover-fit idiom (and the ResetClip() after Pop)
 // mirrors r6medallion's QA-proven round-21 code.
 func styledSkillIcon(dc *gg.Context, icon string, x, y, r float64) bool {
-        p := skillIconAssetPath(icon)
-        if p == "" {
-                return false
-        }
-        img, err := utils.LoadImage(p)
-        if err != nil || img.Bounds().Dx() <= 0 {
+        img := LoadSkillIcon(icon)
+        if img == nil {
                 return false
         }
         iw, ih := float64(img.Bounds().Dx()), float64(img.Bounds().Dy())
