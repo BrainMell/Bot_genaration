@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-rod/rod"
@@ -103,7 +104,7 @@ func ScrapeRule34(c *gin.Context) {
 		fmt.Printf("[Rule34] Browser failed or empty, trying API fallback for: %s\n", tag)
 		apiURL := fmt.Sprintf("https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&json=1&limit=50&tags=%s", url.QueryEscape(tag))
 
-		resp, err := http.Get(apiURL)
+		resp, err := (&http.Client{Timeout: 20 * time.Second}).Get(apiURL)
 		if err == nil {
 			defer resp.Body.Close()
 			var posts []Rule34PostData

@@ -70,7 +70,10 @@ func cacheGet(key string) (*cacheEntry, error) {
         if upstashURL == "" {
                 return nil, nil
         }
-        req, _ := http.NewRequest("GET", upstashURL+"/get/"+url.PathEscape(key), nil)
+        req, err := http.NewRequest("GET", upstashURL+"/get/"+url.PathEscape(key), nil)
+        if err != nil {
+                return nil, err
+        }
         req.Header.Set("Authorization", "Bearer "+upstashToken)
 
         resp, err := proxyClient.Do(req)
@@ -100,7 +103,10 @@ func cacheSet(key string, entry cacheEntry, ttlSecs int) {
         data, _ := json.Marshal(entry)
         reqURL := fmt.Sprintf("%s/set/%s?ex=%d", upstashURL, url.PathEscape(key), ttlSecs)
 
-        req, _ := http.NewRequest("POST", reqURL, bytes.NewReader(data))
+        req, err := http.NewRequest("POST", reqURL, bytes.NewReader(data))
+        if err != nil {
+                return
+        }
         req.Header.Set("Authorization", "Bearer "+upstashToken)
         req.Header.Set("Content-Type", "text/plain")
 
@@ -125,7 +131,7 @@ func proxyToScraper(c *gin.Context) {
 
         fmt.Printf("[PROXY] Forwarding to Scraper: %s\n", targetURL)
 
-        req, err := http.NewRequest(c.Request.Method, targetURL, c.Request.Body)
+        req, err := http.NewRequestWithContext(c.Request.Context(), c.Request.Method, targetURL, c.Request.Body)
         if err != nil {
                 c.JSON(500, gin.H{"error": "Failed to create proxy request"})
                 return
@@ -142,7 +148,11 @@ func proxyToScraper(c *gin.Context) {
         }
         defer resp.Body.Close()
 
-        body, _ := io.ReadAll(resp.Body)
+        body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+        if err != nil {
+                c.JSON(502, gin.H{"error": "Scraper read failed", "details": err.Error()})
+                return
+        }
         c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), body)
 }
 

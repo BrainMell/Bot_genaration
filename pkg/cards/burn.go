@@ -376,7 +376,10 @@ func min(a, b int) int {
 
 // downloadFile fetches url to dest — shared helper (also used by convert.go / gif.go)
 func downloadFile(client *http.Client, url string, dest string) error {
-        req, _ := http.NewRequest("GET", url, nil)
+        req, err := http.NewRequest("GET", url, nil)
+        if err != nil {
+                return err
+        }
         req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
         req.Header.Set("Referer", "https://www.pinterest.com/")
         req.Header.Set("Accept", "image/webp,image/png,image/jpeg,image/gif")
