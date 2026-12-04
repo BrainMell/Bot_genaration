@@ -979,6 +979,8 @@ func GenerateCombatImage(c *gin.Context) {
                                 name      string
                                 maxHP     int
                                 curHP     int
+                                coreSprite image.Image
+                                coreGlow   []int
                         }
                         var playerQueue []PlayerRenderItem
 
@@ -1049,12 +1051,16 @@ func GenerateCombatImage(c *gin.Context) {
                                 cpX := cpFeetX - float64(it.w)/2
                                 cpY := cpFeetY - float64(it.h)
 
+                                pCore := decodeCoreSprite(req.Players[it.origIndex].CoreSprite)
+                                pGlow := req.Players[it.origIndex].CoreGlow
                                 playerQueue = append(playerQueue, PlayerRenderItem{
                                         img: it.img, x: cpX, y: cpY,
                                         feetX: cpFeetX, feetY: cpFeetY,
                                         spriteW:   float64(it.w),
                                         origIndex: it.origIndex, name: it.name,
                                         maxHP: it.maxHP, curHP: it.curHP,
+                                        coreSprite: pCore,
+                                coreGlow:   pGlow,
                                 })
                         }
 
@@ -1070,6 +1076,17 @@ func GenerateCombatImage(c *gin.Context) {
                                         queueTurnCrystal(pr.feetX, pr.y, float64(pr.img.Bounds().Dy()))
                                 }
                                 dc.DrawImage(pr.img, int(pr.x), int(pr.y))
+                                // 🔮 ARCANECORE PARITY: hover the player's Core beside them
+                                // (skipped in VFX-layers mode - the Node compositor owns that path)
+                                if pr.coreSprite != nil && req.Vfx != "layers" {
+                                        // alternate the hover side per formation slot so adjacent
+                                        // party members' Cores never stack on the same spot
+                                        coreSide := -1
+                                        if pr.origIndex%2 == 1 {
+                                                coreSide = 1
+                                        }
+                                        drawCoreBeside(dc, pr.coreSprite, pr.feetX, pr.feetY, pr.spriteW, float64(pr.img.Bounds().Dy()), coreSide, CANVAS_W, pr.coreGlow)
+                                }
 
                                 hpBarTopY := pr.y - 12
                                 if pr.maxHP > 0 && pr.curHP > 0 {

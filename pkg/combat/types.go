@@ -14,6 +14,10 @@ type Player struct {
         SpriteIndex    int    `json:"spriteIndex"`
         Mode           string `json:"mode,omitempty"`    // 💡 NEW: "summon" when player is a summon
         Species        string `json:"species,omitempty"` // 💡 NEW: summon species (e.g. "wolf", "bat")
+	// 🔮 ARCANECORE PARITY (2026-12-04): pre-rendered Core sprite (base64 PNG, transparent).
+	// Empty = unchanged behavior. Composited beside the fighter by drawCoreBeside.
+	CoreSprite     string `json:"coreSprite,omitempty"`
+	CoreGlow       []int   `json:"coreGlow,omitempty"`
 }
 
 // Enemy represents an enemy in the combat scene
