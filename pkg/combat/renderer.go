@@ -1185,6 +1185,8 @@ func GenerateCombatImage(c *gin.Context) {
                                 name      string
                                 maxHP     int
                                 curHP     int
+                                coreSprite image.Image
+                                coreGlow   []int
                         }
                         var playerQueue []PlayerRenderItem
 
@@ -1258,12 +1260,16 @@ func GenerateCombatImage(c *gin.Context) {
                                 cpX := cpFeetX - float64(it.w)/2
                                 cpY := cpFeetY - float64(it.h)
 
+                                pCore := decodeCoreSprite(req.Players[it.origIndex].CoreSprite)
+                                pGlow := req.Players[it.origIndex].CoreGlow
                                 playerQueue = append(playerQueue, PlayerRenderItem{
                                         img: it.img, x: cpX, y: cpY,
                                         feetX: cpFeetX, feetY: cpFeetY,
                                         spriteW:   float64(it.w),
                                         origIndex: it.origIndex, name: it.name,
                                         maxHP: it.maxHP, curHP: it.curHP,
+                                        coreSprite: pCore,
+                                coreGlow:   pGlow,
                                 })
                         }
 
@@ -1288,6 +1294,17 @@ func GenerateCombatImage(c *gin.Context) {
                                 }
                                 // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
                                 drawCombatant(playerImg, int(pr.x), int(pr.y), "player", pr.origIndex, pr.feetX, pr.feetY, pr.spriteW, prH)
+                                // 🔮 ARCANECORE PARITY: hover the player's Core beside them
+                                // (skipped in VFX-layers mode - the Node compositor owns that path)
+                                if pr.coreSprite != nil && req.Vfx != "layers" {
+                                        // alternate the hover side per formation slot so adjacent
+                                        // party members' Cores never stack on the same spot
+                                        coreSide := -1
+                                        if pr.origIndex%2 == 1 {
+                                                coreSide = 1
+                                        }
+                                        drawCoreBeside(dc, pr.coreSprite, pr.feetX, pr.feetY, pr.spriteW, prH, coreSide, CANVAS_W, pr.coreGlow)
+                                }
 
                                 // HP bar + nameplate pill — skipped in none-clean mode (Node HUD v4 card)
                                 if !cleanUnits {

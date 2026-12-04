@@ -992,6 +992,10 @@ type EndCardPayload struct {
 	Floor        int    `json:"floor"`
 	Background   string `json:"background"`
 	Caption      string `json:"caption"`
+	// 🔮 ARCANECORE PARITY (2026-12-04): pre-rendered Core sprite hovering above
+	// the hero on victory/defeat cards (empty = unchanged behavior).
+	CoreSprite   string `json:"coreSprite,omitempty"`
+	CoreGlow     []int   `json:"coreGlow,omitempty"`
 }
 
 // portraitEnemySprite resolves + trims + fits an enemy sprite for the END
@@ -1078,6 +1082,11 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 		px := duelSceneX + 44
 		utils.DrawShadow(dc, px+float64(b.Dx())/2, sceneBottom-2, float64(b.Dx())*0.45, 0.5)
 		dc.DrawImage(pImg, int(px), int(sceneBottom)-b.Dy())
+		// 🔮 ARCANECORE PARITY: the Core lingers above the hero (victory) or
+		// above the fallen (defeat) - same art the battle card hovers beside them.
+		if cs := decodeCoreSprite(req.CoreSprite); cs != nil {
+			drawCoreAbove(dc, cs, px+float64(b.Dx())/2, float64(int(sceneBottom)-b.Dy()), float64(b.Dy()), duelSceneY, req.CoreGlow)
+		}
 	}
 	if req.EnemyName != "" {
 		maxW, maxH := 200, 220
