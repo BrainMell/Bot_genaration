@@ -63,14 +63,6 @@ func drawCoreBeside(dc *gg.Context, sprite image.Image, feetX, feetY, spriteW, s
 	}
 	core := imaging.Resize(sprite, int(d+0.5), 0, imaging.Linear)
 	bw := float64(core.Bounds().Dx())
-	// soft ground contact shadow under the hover point
-	dc.Push()
-	dc.SetRGBA(0, 0, 0, 0.28)
-	dc.Translate(feetX, feetY-2)
-	dc.Scale(1, 0.22)
-	dc.DrawCircle(0, 0, d*0.3)
-	dc.Fill()
-	dc.Pop()
 	// soft palette glow behind the sprite (node parity: battle.js acting halo)
 	if len(glow) == 3 {
 		for _, gr := range []struct {

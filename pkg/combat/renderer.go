@@ -1292,8 +1292,6 @@ func GenerateCombatImage(c *gin.Context) {
                                         playerImg = makeRedFlash(playerImg, hitFlashStrength)
                                         drawHitGlow(dc, pr.feetX, float64(pr.y)+float64(pr.img.Bounds().Dy())*0.5, float64(pr.img.Bounds().Dy())*0.62)
                                 }
-                                // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
-                                drawCombatant(playerImg, int(pr.x), int(pr.y), "player", pr.origIndex, pr.feetX, pr.feetY, pr.spriteW, prH)
                                 // 🔮 ARCANECORE PARITY: hover the player's Core beside them
                                 // (skipped in VFX-layers mode - the Node compositor owns that path)
                                 if pr.coreSprite != nil && req.Vfx != "layers" {
@@ -1305,7 +1303,8 @@ func GenerateCombatImage(c *gin.Context) {
                                         }
                                         drawCoreBeside(dc, pr.coreSprite, pr.feetX, pr.feetY, pr.spriteW, prH, coreSide, CANVAS_W, pr.coreGlow)
                                 }
-
+                                // 💡 VFX LAYERS: combatant draws divert to the overlay (+anchor)
+                                drawCombatant(playerImg, int(pr.x), int(pr.y), "player", pr.origIndex, pr.feetX, pr.feetY, pr.spriteW, prH)
                                 // HP bar + nameplate pill — skipped in none-clean mode (Node HUD v4 card)
                                 if !cleanUnits {
                                         hpBarTopY := pr.y - 12
