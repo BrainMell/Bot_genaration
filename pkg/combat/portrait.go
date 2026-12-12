@@ -153,9 +153,8 @@ func portraitFighterSprite(class string, index int, maxW, maxH int, facing strin
 		}
 	}
 	img = imaging.Fit(img, maxW, maxH, imaging.NearestNeighbor)
-	native := GetSpriteFacing(file)
-	wantFlip := (facing == "RIGHT" && native == "LEFT") || (facing == "LEFT" && native == "RIGHT")
-	if wantFlip {
+	// class sprites natively face RIGHT; mirror only for a LEFT-facing slot
+	if facing == "LEFT" {
 		img = imaging.FlipH(img)
 	}
 	return img

@@ -328,8 +328,11 @@ func GenerateCombatImage(c *gin.Context) {
                         continue
                 }
 
-                // Side-based facing - enemies on RIGHT side face LEFT
-                if flipForSide(filepath.Base(spritePath), false) {
+                // Enemy art natively faces LEFT and enemies stand on the RIGHT
+                // side, so no flip (flipEnemyForSide(false) == false). Only a
+                // wild SUMMON standing in an enemy slot has mixed-direction
+                // art and still goes through the summon facing table.
+                if summonEnemyPaths[i] != "" && flipForSide(filepath.Base(spritePath), false) {
                         eSprite = imaging.FlipH(eSprite)
                 }
 
@@ -949,8 +952,7 @@ func GenerateCombatImage(c *gin.Context) {
                                 p1SpriteFile := filepath.Base(GetSummonSpritePath(p.Species, assetsPath))
                                 p1Flip = flipForSide(p1SpriteFile, true)
                         } else {
-                                p1SpriteFile := GetCharacterSpriteFile(p.Class, p.SpriteIndex, assetsPath)
-                                p1Flip = flipForSide(filepath.Base(p1SpriteFile), true)
+                                p1Flip = flipPlayerForSide(true)
                         }
                         drawPvPFighter(p, int(groundClampX(bgName, "player", 220)), pvp1v1FeetY, p1Flip, isAttacker("player", 0))
                         if len(req.Players) > 1 {
@@ -959,8 +961,7 @@ func GenerateCombatImage(c *gin.Context) {
                                         p2SpriteFile := filepath.Base(GetSummonSpritePath(req.Players[1].Species, assetsPath))
                                         p2Flip = flipForSide(p2SpriteFile, false)
                                 } else {
-                                        p2SpriteFile := GetCharacterSpriteFile(req.Players[1].Class, req.Players[1].SpriteIndex, assetsPath)
-                                        p2Flip = flipForSide(filepath.Base(p2SpriteFile), false)
+                                        p2Flip = flipPlayerForSide(false)
                                 }
                                 drawPvPFighter(req.Players[1], int(groundClampX(bgName, "enemy", 800)), pvp1v1FeetY, p2Flip, isAttacker("player", 1))
                         }
@@ -1016,13 +1017,11 @@ func GenerateCombatImage(c *gin.Context) {
                                 cpSprite = imaging.Resize(cpSprite, 0, pvePlayerSpriteH, imaging.NearestNeighbor)
 
                                 // facing: left side faces RIGHT
-                                var cpSpriteFile string
+                                cpFlip := flipPlayerForSide(true)
                                 if cp.Mode == "summon" && cp.Species != "" {
-                                        cpSpriteFile = filepath.Base(GetSummonSpritePath(cp.Species, assetsPath))
-                                } else {
-                                        cpSpriteFile = GetCharacterSpriteFile(cp.Class, cp.SpriteIndex, assetsPath)
+                                        cpFlip = flipForSide(filepath.Base(GetSummonSpritePath(cp.Species, assetsPath)), true)
                                 }
-                                if flipForSide(cpSpriteFile, true) {
+                                if cpFlip {
                                         cpSprite = imaging.FlipH(cpSprite)
                                 }
 

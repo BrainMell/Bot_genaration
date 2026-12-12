@@ -179,9 +179,7 @@ func GenerateHuntCard(c *gin.Context) {
 	}
 	if pImg, err := utils.LoadImage(filepath.Join(assetsPath, "rpgasset", "characters", playerFile)); err == nil {
 		pImg = imaging.Fit(pImg, 210, 192, imaging.NearestNeighbor)
-		if GetSpriteFacing(playerFile) == "LEFT" {
-			pImg = imaging.FlipH(pImg)
-		}
+		// player art natively faces RIGHT (toward the animal): no flip
 		b := pImg.Bounds()
 		pw, ph := float64(b.Dx()), float64(b.Dy())
 		px := huntSceneX + 60
@@ -210,9 +208,7 @@ func GenerateHuntCard(c *gin.Context) {
 			}
 		}
 		aImg = imaging.Fit(aImg, 240, 175, imaging.NearestNeighbor)
-		if GetSpriteFacing(animalFile) == "RIGHT" {
-			aImg = imaging.FlipH(aImg)
-		}
+		// enemy/animal art natively faces LEFT (toward the player): no flip
 		b := aImg.Bounds()
 		aw, ah := float64(b.Dx()), float64(b.Dy())
 		ax := huntSceneX + huntSceneW - 24 - aw

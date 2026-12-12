@@ -561,13 +561,8 @@ func renderCombatFrame(req *CombatRequest, fs *frameState, assetsPath string) (i
 		}
 		px += float64(i/4) * -250.0
 
-		// FIX 2026-09-11: flip via the facing table. The old unconditional
-		// FlipH mirrored EVERY player every frame - correct only for
-		// LEFT-facing natives, wrong for the (many) RIGHT-facing ones.
-		playerSpriteFile := filepath.Base(spritePath)
-		if flipForSide(playerSpriteFile, true) {
-			pSprite = imaging.FlipH(pSprite)
-		}
+		// Player art natively faces RIGHT and these players stand on the
+		// LEFT side, so no flip (flipPlayerForSide(true) == false).
 
 		hp := p.CurrentHP
 		maxHP := p.MaxHP
