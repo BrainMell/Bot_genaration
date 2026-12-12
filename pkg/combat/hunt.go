@@ -292,7 +292,7 @@ func GenerateHuntCard(c *gin.Context) {
 		dc.DrawStringAnchored("the wilds yield - sell at HQ or craft with it", 500, 552, 0.5, 0.5)
 	}
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode hunt card"})
 		return

@@ -82,7 +82,7 @@ func ConvertCard(c *gin.Context) {
         // This ensures the card shows up "large" in WhatsApp.
         // fps=12 first in the chain: fewer frames to scale AND encode (GIF loop
         // feel preserved, duration untouched).
-        const cardFilter = "[0:v]fps=12,scale=800:800:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=rgba,split[a][b];[b]drawbox=c=0x0f1017:t=fill[bg];[bg][a]overlay=shortest=1,format=yuv420p"
+        const cardFilter = "[0:v]fps=12,scale=800:800:force_original_aspect_ratio=decrease,format=rgba[fg];color=c=0x0f1017:s=800x800:r=12[bg];[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p"
         buildArgs := func(alphaDecoder bool) []string {
                 args := []string{}
                 if alphaDecoder {
@@ -93,9 +93,8 @@ func ConvertCard(c *gin.Context) {
                         "-filter_complex", cardFilter,
                         "-c:v", "libx264",
                         "-pix_fmt", "yuv420p",
-                        "-preset", "veryfast",
-                        "-crf", "21",
-                        "-tune", "animation",
+                        "-preset", "ultrafast",
+                        "-crf", "24",
                         "-movflags", "+faststart",
                         "-y", outputPath)
         }

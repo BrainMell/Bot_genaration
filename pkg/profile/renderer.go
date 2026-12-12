@@ -379,7 +379,7 @@ func GenerateProfileCard(c *gin.Context) {
 	dc.SetColor(color.RGBA{45, 45, 75, 255})
 	dc.DrawStringAnchored("Made By Mellow™", PROF_W-20, PROF_H-12, 1.0, 0.5)
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "encode failed"})
 		return

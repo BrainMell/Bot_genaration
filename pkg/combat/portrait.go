@@ -957,7 +957,7 @@ func GeneratePortraitCard(c *gin.Context) {
 		portraitCaption(dc, portraitSanitize(req.Caption))
 	}
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode portrait card"})
 		return
@@ -1178,7 +1178,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	portraitCaption(dc, portraitSanitize(cap))
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode end card"})
 		return

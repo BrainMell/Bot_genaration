@@ -319,3 +319,12 @@ func GetAssetPath(parts ...string) string {
 
         return fullPath
 }
+
+func QualityFromQuery(c *gin.Context, def int) int {
+	if qs := c.Query("q"); qs != "" {
+		if n, err := strconv.Atoi(qs); err == nil && n >= 40 && n <= 100 {
+			return n
+		}
+	}
+	return def
+}
