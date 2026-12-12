@@ -245,7 +245,7 @@ func GenerateHuntCard(c *gin.Context) {
 	}
 	const ledgerRight = 860.0
 	const segGap = 18.0
-	zStr := fmt.Sprintf("+%d Z", req.Zeni)
+	zStr := "+" + coinText(req.Zeni)
 	xStr := fmt.Sprintf("+%d XP", req.XP)
 
 	huntFitText(dc, huntAsset("Cinzel.ttf"), 20, zStr, 200, 12)

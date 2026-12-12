@@ -1075,7 +1075,6 @@ func GenerateCombatImage(c *gin.Context) {
                                 if isAttacker("player", pr.origIndex) {
                                         queueTurnCrystal(pr.feetX, pr.y, float64(pr.img.Bounds().Dy()))
                                 }
-                                dc.DrawImage(pr.img, int(pr.x), int(pr.y))
                                 // 🔮 ARCANECORE PARITY: hover the player's Core beside them
                                 // (skipped in VFX-layers mode - the Node compositor owns that path)
                                 if pr.coreSprite != nil && req.Vfx != "layers" {
@@ -1087,6 +1086,7 @@ func GenerateCombatImage(c *gin.Context) {
                                         }
                                         drawCoreBeside(dc, pr.coreSprite, pr.feetX, pr.feetY, pr.spriteW, float64(pr.img.Bounds().Dy()), coreSide, CANVAS_W, pr.coreGlow)
                                 }
+                                dc.DrawImage(pr.img, int(pr.x), int(pr.y))
 
                                 hpBarTopY := pr.y - 12
                                 if pr.maxHP > 0 && pr.curHP > 0 {

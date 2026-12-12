@@ -1124,7 +1124,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	rows := []endRow{}
 	if req.Gold > 0 {
-		rows = append(rows, endRow{"ZENI", fmt.Sprintf("+%d", req.Gold)})
+		rows = append(rows, endRow{"COINS", "+" + coinText(req.Gold)})
 	}
 	if req.XP > 0 {
 		rows = append(rows, endRow{"EXPERIENCE", fmt.Sprintf("+%d", req.XP)})
