@@ -142,8 +142,8 @@ func slotFor(table []Slot, i int) Slot {
 const (
 	pvePlayerSpriteH = 150
 	pveSummonSpriteH = 75
-	pveEnemySpriteH  = 170
-	pveBossSpriteH   = 210
+	pveEnemySpriteH  = 204
+	pveBossSpriteH   = 252
 	pvpHumanSpriteH  = 150
 	pvpSummonSpriteH = 130 // PvP 1v1 when a player is a summon (NOT the duel path)
 )

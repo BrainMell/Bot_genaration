@@ -14,6 +14,10 @@ type Player struct {
         SpriteIndex    int    `json:"spriteIndex"`
         Mode           string `json:"mode,omitempty"`    // 💡 NEW: "summon" when player is a summon
         Species        string `json:"species,omitempty"` // 💡 NEW: summon species (e.g. "wolf", "bat")
+	// 🔮 ARCANECORE PARITY (2026-12-04): pre-rendered Core sprite (base64 PNG, transparent).
+	// Empty = unchanged behavior. Composited beside the fighter by drawCoreBeside.
+	CoreSprite     string `json:"coreSprite,omitempty"`
+	CoreGlow       []int   `json:"coreGlow,omitempty"`
 }
 
 // Enemy represents an enemy in the combat scene
@@ -82,4 +86,28 @@ type CombatRequest struct {
         Background string   `json:"background"`
         Action     *Action  `json:"action,omitempty"` // optional - drives the animation
         Floor      int      `json:"floor,omitempty"`  // 💡 Abyss floor number - when >0, banner shows "FLOOR N" instead of rank
+        // HUD selector (2026-10-26 redesign, owner: "attach it to the left").
+        //   ""      legacy parchment player_state panels (unchanged default)
+        //   "v2"    left-attached rail + mirrored right rail in PvP (formation shifts right)
+        //   "v3"    compact bottom-left plate (same footprint as legacy panels)
+        //   "none"  clean battlefield - base frame for the Node ultimate videos
+        //   "none-clean"  "none" PLUS no overhead HP bars / nameplate pills - the Node
+        //                 HUD v4 battle card owns all unit UI (owner 2026-11-06: the old
+        //                 bars showed alongside the new plate; "remove it")
+        Hud string `json:"hud,omitempty"`
+        // 💡 VFX LAYERS (2026-10-26, owner: "the player should have the summons
+        // circle under them ... for army of dead the hole the hands come out of
+        // should be under but the heads themselves should be over ... weird
+        // translucent rectangle where the monster was ... spell starting points
+        // not on the players"): when Vfx == "layers" the handler responds with a
+        // JSON payload = battle scene WITHOUT combatants + a transparent
+        // combatants overlay (+ the focus combatant isolated on its own layer)
+        // + exact per-combatant anchor rects. The Node ultimate-video compositor
+        // then draws GROUND fx (summon circles, rifts, cracks) under the
+        // fighters and AIR fx (hands, bolts, bursts) above them, with every
+        // origin pinned to the real sprite feet. Absent/empty = classic single
+        // image (unchanged legacy behavior).
+        Vfx        string `json:"vfx,omitempty"`
+        FocusSide  string `json:"focusSide,omitempty"`  // "player" | "enemy" | "summon" - combatant isolated into `focus`
+        FocusIndex int    `json:"focusIndex,omitempty"` // index into the focus side's roster array
 }

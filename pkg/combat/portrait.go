@@ -153,9 +153,8 @@ func portraitFighterSprite(class string, index int, maxW, maxH int, facing strin
 		}
 	}
 	img = imaging.Fit(img, maxW, maxH, imaging.NearestNeighbor)
-	native := GetSpriteFacing(file)
-	wantFlip := (facing == "RIGHT" && native == "LEFT") || (facing == "LEFT" && native == "RIGHT")
-	if wantFlip {
+	// class sprites natively face RIGHT; mirror only for a LEFT-facing slot
+	if facing == "LEFT" {
 		img = imaging.FlipH(img)
 	}
 	return img
@@ -248,6 +247,7 @@ type portraitNode struct {
 	Max   int    `json:"max"`
 	State string `json:"state"` // locked | open | learned | maxed
 	Tier  int    `json:"tier"`
+	Icon  string `json:"icon"` // 2026-10-11: skill art basename (core/rpgasset/skills/<icon>.png); "" -> initials fallback
 }
 
 type portraitBranch struct {
@@ -330,6 +330,7 @@ type portraitRequest struct {
 	SkillPoints int                `json:"skillPoints"`
 	SkillName   string             `json:"skillName"`
 	SkillMax    int                `json:"skillMax"`
+	Icon        string             `json:"icon"` // 2026-10-11: SKILLUP medallion art basename; "" -> initials fallback
 	Cur         int                `json:"cur"`
 	Tier        int                `json:"tier"`
 	Ascended    bool               `json:"ascended"`
@@ -956,7 +957,7 @@ func GeneratePortraitCard(c *gin.Context) {
 		portraitCaption(dc, portraitSanitize(req.Caption))
 	}
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode portrait card"})
 		return
@@ -986,10 +987,14 @@ type EndCardPayload struct {
 	// 💡 FIX 2026-09-17: wild summons (abyss) render their species sprite
 	// on the end card instead of a random monster.
 	EnemySpecies string `json:"enemySpecies,omitempty"`
-	Rank        string `json:"rank"`
-	Floor       int    `json:"floor"`
-	Background  string `json:"background"`
-	Caption     string `json:"caption"`
+	Rank         string `json:"rank"`
+	Floor        int    `json:"floor"`
+	Background   string `json:"background"`
+	Caption      string `json:"caption"`
+	// 🔮 ARCANECORE PARITY (2026-12-04): pre-rendered Core sprite hovering above
+	// the hero on victory/defeat cards (empty = unchanged behavior).
+	CoreSprite   string `json:"coreSprite,omitempty"`
+	CoreGlow     []int   `json:"coreGlow,omitempty"`
 }
 
 // portraitEnemySprite resolves + trims + fits an enemy sprite for the END
@@ -1076,6 +1081,11 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 		px := duelSceneX + 44
 		utils.DrawShadow(dc, px+float64(b.Dx())/2, sceneBottom-2, float64(b.Dx())*0.45, 0.5)
 		dc.DrawImage(pImg, int(px), int(sceneBottom)-b.Dy())
+		// 🔮 ARCANECORE PARITY: the Core lingers above the hero (victory) or
+		// above the fallen (defeat) - same art the battle card hovers beside them.
+		if cs := decodeCoreSprite(req.CoreSprite); cs != nil {
+			drawCoreAbove(dc, cs, px+float64(b.Dx())/2, float64(int(sceneBottom)-b.Dy()), float64(b.Dy()), duelSceneY, req.CoreGlow)
+		}
 	}
 	if req.EnemyName != "" {
 		maxW, maxH := 200, 220
@@ -1114,7 +1124,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	rows := []endRow{}
 	if req.Gold > 0 {
-		rows = append(rows, endRow{"ZENI", fmt.Sprintf("+%d", req.Gold)})
+		rows = append(rows, endRow{"COINS", "+" + coinText(req.Gold)})
 	}
 	if req.XP > 0 {
 		rows = append(rows, endRow{"EXPERIENCE", fmt.Sprintf("+%d", req.XP)})
@@ -1168,7 +1178,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	portraitCaption(dc, portraitSanitize(cap))
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode end card"})
 		return

@@ -7,6 +7,7 @@ import (
         "io"
         "log"
         "net/http"
+	"net/http/httputil"
         "net/url"
         "os"
         "strings"
@@ -69,7 +70,10 @@ func cacheGet(key string) (*cacheEntry, error) {
         if upstashURL == "" {
                 return nil, nil
         }
-        req, _ := http.NewRequest("GET", upstashURL+"/get/"+url.PathEscape(key), nil)
+        req, err := http.NewRequest("GET", upstashURL+"/get/"+url.PathEscape(key), nil)
+        if err != nil {
+                return nil, err
+        }
         req.Header.Set("Authorization", "Bearer "+upstashToken)
 
         resp, err := proxyClient.Do(req)
@@ -99,7 +103,10 @@ func cacheSet(key string, entry cacheEntry, ttlSecs int) {
         data, _ := json.Marshal(entry)
         reqURL := fmt.Sprintf("%s/set/%s?ex=%d", upstashURL, url.PathEscape(key), ttlSecs)
 
-        req, _ := http.NewRequest("POST", reqURL, bytes.NewReader(data))
+        req, err := http.NewRequest("POST", reqURL, bytes.NewReader(data))
+        if err != nil {
+                return
+        }
         req.Header.Set("Authorization", "Bearer "+upstashToken)
         req.Header.Set("Content-Type", "text/plain")
 
@@ -124,7 +131,7 @@ func proxyToScraper(c *gin.Context) {
 
         fmt.Printf("[PROXY] Forwarding to Scraper: %s\n", targetURL)
 
-        req, err := http.NewRequest(c.Request.Method, targetURL, c.Request.Body)
+        req, err := http.NewRequestWithContext(c.Request.Context(), c.Request.Method, targetURL, c.Request.Body)
         if err != nil {
                 c.JSON(500, gin.H{"error": "Failed to create proxy request"})
                 return
@@ -141,7 +148,11 @@ func proxyToScraper(c *gin.Context) {
         }
         defer resp.Body.Close()
 
-        body, _ := io.ReadAll(resp.Body)
+        body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+        if err != nil {
+                c.JSON(502, gin.H{"error": "Scraper read failed", "details": err.Error()})
+                return
+        }
         c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), body)
 }
 
@@ -209,16 +220,17 @@ func main() {
         // Core Image Rendering Endpoints
         api.POST("/combat", combat.GenerateCombatImage)
         api.POST("/combat/animated", combat.GenerateAnimatedCombat) // NEW 2026-07-29: animated MP4 with VFX + sprite reactions
+        api.POST("/combat/summon-card.gif", combat.GenerateSummonCardGIF) // Summon-card combat animation: genuine GIF bytes, no MP4 conversion
         api.POST("/combat/endscreen", combat.GenerateEndScreen)
         api.POST("/combat/splash", combat.GenerateBossSplash)
         api.POST("/hunt/card", combat.GenerateHuntCard) // NEW 2026-07-29: hunting image card
         api.POST("/cards/portrait", combat.GeneratePortraitCard) // NEW 2026-09-12: DUEL/QUEST portrait event cards
-        api.POST("/summons/roster", combat.GenerateSummonRosterGIF) // NEW 2026-08-03: animated summon roster GIF
-        api.POST("/summons/detail", combat.GenerateSummonDetailGIF) // NEW 2026-08-04: single summon detail GIF
         api.POST("/ludo", ludo.RenderBoard)
         api.POST("/ttt", ttt.RenderBoard)
         api.POST("/ttt/leaderboard", ttt.RenderLeaderboard)
         api.POST("/chess", chess.RenderBoard)
+        api.POST("/chess/themes", chess.RenderThemes)           // 2026-11-12: board/piece theme preview sheets
+        api.POST("/chess/leaderboard", chess.RenderLeaderboard) // 2026-11-12: Elo leaderboard image
         api.POST("/cards/burn", cards.GenerateBurnGif)
         api.POST("/cards/convert", cards.ConvertCard)
         api.POST("/cards/eshop", cards.GenerateEShopDeck)
@@ -262,6 +274,18 @@ func main() {
                         }
                 }()
         })
+
+        // 💡 VISION WORKER (2026-09-27): reverse-proxy /vision/* to the local
+        // vision-worker (127.0.0.1:7870) - the Oracle security list only
+        // allows this port cross-box, so NSFW verification rides this facade.
+        visionTarget, errVP := url.Parse("http://127.0.0.1:7870")
+        if errVP == nil {
+                visionProxy := httputil.NewSingleHostReverseProxy(visionTarget)
+                r.Any("/vision/*path", func(c *gin.Context) {
+                        c.Request.URL.Path = c.Param("path")
+                        visionProxy.ServeHTTP(c.Writer, c.Request)
+                })
+        }
 
 log.Printf("🚀 Microservice starting on port %s [MODE=%s]", port, mode)
         if err := r.Run("0.0.0.0:" + port); err != nil {

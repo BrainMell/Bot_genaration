@@ -179,9 +179,7 @@ func GenerateHuntCard(c *gin.Context) {
 	}
 	if pImg, err := utils.LoadImage(filepath.Join(assetsPath, "rpgasset", "characters", playerFile)); err == nil {
 		pImg = imaging.Fit(pImg, 210, 192, imaging.NearestNeighbor)
-		if GetSpriteFacing(playerFile) == "LEFT" {
-			pImg = imaging.FlipH(pImg)
-		}
+		// player art natively faces RIGHT (toward the animal): no flip
 		b := pImg.Bounds()
 		pw, ph := float64(b.Dx()), float64(b.Dy())
 		px := huntSceneX + 60
@@ -210,9 +208,7 @@ func GenerateHuntCard(c *gin.Context) {
 			}
 		}
 		aImg = imaging.Fit(aImg, 240, 175, imaging.NearestNeighbor)
-		if GetSpriteFacing(animalFile) == "RIGHT" {
-			aImg = imaging.FlipH(aImg)
-		}
+		// enemy/animal art natively faces LEFT (toward the player): no flip
 		b := aImg.Bounds()
 		aw, ah := float64(b.Dx()), float64(b.Dy())
 		ax := huntSceneX + huntSceneW - 24 - aw
@@ -249,7 +245,7 @@ func GenerateHuntCard(c *gin.Context) {
 	}
 	const ledgerRight = 860.0
 	const segGap = 18.0
-	zStr := fmt.Sprintf("+%d Z", req.Zeni)
+	zStr := "+" + coinText(req.Zeni)
 	xStr := fmt.Sprintf("+%d XP", req.XP)
 
 	huntFitText(dc, huntAsset("Cinzel.ttf"), 20, zStr, 200, 12)
@@ -296,7 +292,7 @@ func GenerateHuntCard(c *gin.Context) {
 		dc.DrawStringAnchored("the wilds yield - sell at HQ or craft with it", 500, 552, 0.5, 0.5)
 	}
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode hunt card"})
 		return

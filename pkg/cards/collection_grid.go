@@ -45,7 +45,7 @@ const (
         COLL_PADDING   = 10
         COLL_BORDER    = 2
         COLL_HEADER_H  = 60
-        COLL_LABEL_H   = 25  // name area below card
+        COLL_LABEL_H   = 42  // name + sub-label strip (Task 34: was 25, one line)
         COLL_FOOTER_H  = 35
 )
 
@@ -54,6 +54,9 @@ type CollCardInput struct {
         URL      string `json:"url"`
         Name     string `json:"name"`
         Tier     string `json:"tier"`
+        // Sub - optional second label line under the card name (Task 34,
+        // owner: "Location and Id stated under them"). Empty = not drawn.
+        Sub      string `json:"sub"`
         Animated bool   `json:"animated"` // ignored - we render static PNG
         // LocalPath - 💡 FIX 2026-09-10: optional pre-downloaded copy of the card.
         // The hybrid grid endpoint already fetched every card in its STEP 1; when
@@ -251,6 +254,18 @@ func renderCollectionGridPNG(images []CollCardInput, title string) ([]byte, int,
                         dc.SetColor(color.RGBA{220, 220, 230, 255})
                         dc.DrawStringAnchored(nameStr, float64(x+COLL_CARD_W/2), float64(labelY+8), 0.5, 0.5)
                 }
+
+                // Task 34: optional sub-label (Location / Id) under the name.
+                if card.Sub != "" {
+                        if err := dc.LoadFontFace(fontMed, 10); err == nil {
+                                subStr := card.Sub
+                                if runes := []rune(subStr); len(runes) > 26 {
+                                        subStr = string(runes[:24]) + "…"
+                                }
+                                dc.SetColor(color.RGBA{150, 200, 255, 255})
+                                dc.DrawStringAnchored(subStr, float64(x+COLL_CARD_W/2), float64(labelY+26), 0.5, 0.5)
+                        }
+                }
         }
 
         // === Footer ===
@@ -306,7 +321,7 @@ func downloadAndResizeCollImage(client *http.Client, url string, targetW, target
                 return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
         }
 
-        data, err := io.ReadAll(resp.Body)
+        data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
         if err != nil {
                 return nil, fmt.Errorf("read failed: %w", err)
         }

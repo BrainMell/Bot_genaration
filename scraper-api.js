@@ -99,55 +99,118 @@ app.get('/health', (req, res) => {
 const api = express.Router();
 app.use('/api/scrape', api);
 
-// ── Pinterest Scraper ──────────────────────────────────────────────────
+// ── Pinterest Scraper (Bing Images backend) ───────────────────────────
+// 2026-10-11 REBUILD (owner: ".j s image search is broken"):
+// The old route drove Pinterest's search page through a Browserless.io
+// cloud browser. The BROWSERLESS_TOKEN became INVALID ("Invalid API key"
+// from /meta), puppeteer.connect() loops connect->disconnected forever,
+// and the local-Chrome fallback can't help because Chrome is not
+// installed on this box. Result: every .j s / .j img search returned 0
+// images after a 16-18s stall.
+// Pinterest's own JSON API is 403 for datacenter IPs, but Bing Images
+// serves full-resolution results (including i.pinimg.com originals) to
+// plain HTTP requests. This route now scrapes Bing directly: no browser,
+// no external key, ~1s latency. Response shape is unchanged
+// ({ images: [url...], count }) so the Go proxy and bot code need
+// no edits.
+//
+// 2026-10-11 UPDATE (owner: "shuffle it around a bit so that each search
+// doesn't look the same like the old system used to"): fetch ~3x the
+// requested count, then Fisher-Yates shuffle and slice. The old browser
+// scrape had natural run-to-run variety (live page timing/personalization);
+// Bing serves a stable ranked list, so without the shuffle every ".j s goku"
+// returned the SAME stickers every time. Now each search mixes fresh picks.
 api.get('/pinterest', async (req, res) => {
     const { query, count = 10 } = req.query;
     if (!query) return res.status(400).json({ error: 'Query required' });
 
-    try {
-        const b = await getBrowser();
-        const page = await setupPage(b);
-        const searchURL = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(query)}`;
-        
-        console.log(`[Pinterest] Searching: ${searchURL}`);
-        await page.goto(searchURL, { waitUntil: 'networkidle2', timeout: 60000 });
+    const maxCount = Math.min(parseInt(count) || 10, 60);
+    console.log(`[Pinterest-via-Bing] Searching: \`${query}\` (count=${maxCount})`);
 
-        // Scroll loop
-        const scrolls = Math.min(Math.max(Math.floor(count / 10), 2), 5);
-        for (let i = 0; i < scrolls; i++) {
-            await page.evaluate(() => window.scrollBy(0, 1000));
-            try {
-                await page.waitForFunction((expected) => {
-                    return document.querySelectorAll('div[data-test-id="pinWrapper"] img').length >= expected;
-                }, { timeout: 2000 }, parseInt(count));
-            } catch (e) {
-                await new Promise(r => setTimeout(r, 500));
-            }
+    const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    const HEADERS = {
+        'User-Agent': UA,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+    };
+
+    // Bing HTML escapes the embedded JSON with HTML entities. Extract the
+    // full-resolution original image URLs ("murl") from each results page.
+    function extractMurls(html) {
+        const unescaped = html
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>');
+        const urls = [];
+        const re = /"murl":"(https?:\/\/[^"]+?)"/g;
+        let m;
+        while ((m = re.exec(unescaped)) !== null) {
+            urls.push(m[1]);
         }
+        return urls;
+    }
 
-        const images = await page.evaluate((maxCount) => {
-            const nodes = document.querySelectorAll('div[data-test-id="pinWrapper"] img');
-            const seen = new Set();
-            const urls = [];
-            
-            for (const img of nodes) {
-                let src = img.src;
-                if (src && src.includes('pinimg.com')) {
-                    const hdURL = src.replace(/(236x|474x)/, '736x');
-                    if (!seen.has(hdURL)) {
-                        seen.add(hdURL);
-                        urls.push(hdURL);
-                    }
+    // 2026-12-12 RELEVANCE FIX (owner: ".g s sticker/image search gives wrong results"):
+    // The old route shuffled a 3x pool pulled from 4 Bing pages of GENERIC web
+    // images, so deep low-ranked, off-topic hits were mixed into every pack.
+    // Now: (1) Pinterest-only pass first (site:pinterest.com), (2) generic
+    // Bing only tops up if Pinterest alone cannot fill the count, (3) shuffle
+    // stays inside the top-ranked window (count + small margin), never the tail.
+    function fetchPool(q, want) {
+        return (async () => {
+            const out = [];
+            const MAX_PAGES = 3;
+            const PER_PAGE = 35;
+            for (let page = 0; page < MAX_PAGES && out.length < want; page++) {
+                const first = page * PER_PAGE + 1;
+                const searchURL = `https://www.bing.com/images/search?q=${encodeURIComponent(q)}&first=${first}&count=${PER_PAGE}&form=HDRSC2`;
+                const response = await fetch(searchURL, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+                if (!response.ok) throw new Error(`Bing HTTP ${response.status}`);
+                const murls = extractMurls(await response.text());
+                if (murls.length === 0) break;
+                for (const u of murls) {
+                    if (!/^https:\/\//i.test(u)) continue;
+                    out.push(u);
+                    if (out.length >= want) break;
                 }
-                if (urls.length >= maxCount) break;
             }
-            return urls;
-        }, parseInt(count));
+            return out;
+        })();
+    }
 
-        await page.close();
-        res.json({ images, count: images.length });
+    try {
+        const seen = new Set();
+        const take = (list, into) => { for (const u of list) { if (!seen.has(u)) { seen.add(u); into.push(u); } } };
+        // window = requested count plus a modest margin for variety
+        const windowSize = Math.min(maxCount + Math.max(6, Math.ceil(maxCount * 0.5)), 60);
+
+        const pinPool = [];
+        try { take(await fetchPool('site:pinterest.com ' + query, windowSize), pinPool); }
+        catch (e) { console.warn('[Pinterest-via-Bing] pinterest pass failed:', e.message); }
+
+        let images;
+        if (pinPool.length >= maxCount) {
+            images = pinPool;
+        } else {
+            const topUp = [];
+            take(await fetchPool(query, windowSize), topUp);
+            images = pinPool.concat(topUp); // pinterest hits keep priority, generic fills the rest
+        }
+        images = images.slice(0, windowSize);
+
+        // Shuffle within the pinterest tier and the top-up tier separately so
+        // relevance order between tiers is preserved.
+        const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+        const pinCount = Math.min(pinPool.length, images.length);
+        images = shuffle(images.slice(0, pinCount)).concat(shuffle(images.slice(pinCount)));
+        const picked = images.slice(0, maxCount);
+
+        console.log(`[Pinterest-via-Bing] Pool ${images.length} (pinterest=${pinPool.length}) -> picked ${picked.length}`);
+        res.json({ images: picked, count: picked.length });
     } catch (err) {
-        console.error('[Pinterest] Error:', err.message);
+        console.error('[Pinterest-via-Bing] Error:', err.message);
         res.status(500).json({ error: err.message });
     }
 });
@@ -281,9 +344,52 @@ api.get('/powerscale', async (req, res) => {
         const urls = data[3] || [];
 
         const junk = ['Special:', 'Category:', 'Talk:', 'User:', 'File:', 'Template:'];
-        const characters = titles
+        let characters = titles
             .map((name, i) => ({ id: i + 1, name, url: urls[i] }))
             .filter(c => c.url && c.url.includes('/wiki/') && !junk.some(j => c.url.includes(j)));
+
+        // ── FIX 2026-10-11: drop disambiguation pages from results ──────
+        // Picking one used to return "This article is a disambiguation page"
+        // with zero stats. One batched api.php categories call covers the
+        // whole result set.
+        try {
+            if (characters.length) {
+                const __wikiTitles = characters.map(c => {
+                    try { return decodeURIComponent(c.url.split('/wiki/')[1]).replace(/_/g, ' '); }
+                    catch (e) { return (c.name || '').replace(/_/g, ' '); }
+                });
+                const catURL = 'https://vsbattles.fandom.com/api.php?action=query&prop=categories&cllimit=max&clshow=!hidden&format=json&titles=' + encodeURIComponent(__wikiTitles.join('|'));
+                const catRes = await fetch(catURL, {
+                    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36 wa-jake-bot/1.0', 'Accept': 'application/json' },
+                    signal: AbortSignal.timeout(10000),
+                });
+                if (catRes.ok) {
+                    const catData = await catRes.json();
+                    const disambig = new Set();
+                    for (const p of Object.values((catData && catData.query && catData.query.pages) || {})) {
+                        if ((p.categories || []).some(c => /disambiguation/i.test(c.title || ''))) {
+                            disambig.add((p.title || '').toLowerCase());
+                        }
+                    }
+                    if (disambig.size) {
+                        const before = characters.length;
+                        characters = characters.filter(c => !disambig.has((c.name || '').toLowerCase()));
+                        console.log('[Powerscale] Disambiguation filter: ' + (before - characters.length) + ' dropped, ' + characters.length + ' left');
+                    }
+                }
+            }
+        } catch (catErr) {
+            console.error('[Powerscale] Category check failed (keeping unfiltered):', catErr.message);
+        }
+        if (!characters.length) {
+            // every hit was a disambiguation page — restore the raw list;
+            // the Node side now answers with a friendly pick-again prompt
+            characters = titles
+                .map((name, i) => ({ id: i + 1, name, url: urls[i] }))
+                .filter(c => c.url && c.url.includes('/wiki/') && !junk.some(j => c.url.includes(j)));
+        } else {
+            characters = characters.map((c, i) => ({ ...c, id: i + 1 }));
+        }
 
         console.log(`[Powerscale] Found ${characters.length} results`);
 
@@ -400,6 +506,7 @@ api.get('/powerscale/fetch', async (req, res) => {
                 const __html = __j && __j.parse && __j.parse.text && __j.parse.text['*'];
                 if (__html && __html.length > 2000) {
                     const __data = vsbExtractFromHtml(__html, (__j.parse && __j.parse.title) || __title, url);
+                    if (__data) __data.isDisambiguation = /may refer to|disambiguation page/i.test(__data.summary || '');
                     if (__data && __data.name && (Object.keys(__data.stats).length > 0 || __data.summary)) {
                         console.log(`[PowerscaleFetch] MediaWiki OK: ${__data.name} stats=${Object.keys(__data.stats).length}`);
                         return res.json(__data);
@@ -482,6 +589,7 @@ api.get('/powerscale/fetch', async (req, res) => {
         }, url);
 
         await page.close();
+        if (data) data.isDisambiguation = /may refer to|disambiguation page/i.test(data.summary || '');
         res.json(data);
     } catch (err) {
         console.error('[PowerscaleFetch] Error:', err.message);
