@@ -832,6 +832,118 @@ func scScoreCandidate(m map[string]interface{}, dz *deezerTrack) float64 {
         return score
 }
 
+type audiusTrack struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Duration     int    `json:"duration"`
+	Permalink    string `json:"permalink"`
+	IsStreamable *bool  `json:"is_streamable"`
+	User         struct {
+		Name string `json:"name"`
+	} `json:"user"`
+	Artwork struct {
+		Large string `json:"480x480"`
+	} `json:"artwork"`
+}
+
+func audiusBase() string {
+	if v := os.Getenv("AUDIUS_API"); v != "" {
+		return strings.TrimRight(v, "/")
+	}
+	return "https://api.audius.co"
+}
+
+func audiusSearch(q string, n int) []audiusTrack {
+	client := &http.Client{Timeout: 10 * time.Second}
+	u := audiusBase() + "/v1/tracks/search?app_name=wabot&limit=" + strconv.Itoa(n) + "&query=" + url.QueryEscape(q)
+	resp, err := client.Get(u)
+	if err != nil {
+		fmt.Printf("[Audio v3] audius search failed: %v\n", err)
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		fmt.Printf("[Audio v3] audius search status %d\n", resp.StatusCode)
+		return nil
+	}
+	var out struct {
+		Data []audiusTrack `json:"data"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out) != nil {
+		return nil
+	}
+	return out.Data
+}
+
+var audiusWordRe = regexp.MustCompile(`[a-z0-9]{3,}`)
+
+func audiusMatch(query string, dz *deezerTrack, tracks []audiusTrack) *audiusTrack {
+	words := audiusWordRe.FindAllString(strings.ToLower(query), -1)
+	if len(words) == 0 {
+		return nil
+	}
+	var best *audiusTrack
+	bestScore := 0.0
+	for i := range tracks {
+		t := &tracks[i]
+		if t.ID == "" || (t.IsStreamable != nil && !*t.IsStreamable) {
+			continue
+		}
+		hay := strings.ToLower(t.Title + " " + t.User.Name)
+		if badTitleRe.MatchString(hay) && !badTitleRe.MatchString(strings.ToLower(query)) {
+			continue
+		}
+		hit := 0
+		for _, w := range words {
+			if strings.Contains(hay, w) {
+				hit++
+			}
+		}
+		score := float64(hit) / float64(len(words))
+		if score < 0.75 {
+			continue
+		}
+		if dz != nil && dz.Duration > 0 && t.Duration > 0 {
+			d := t.Duration - dz.Duration
+			if d < 0 {
+				d = -d
+			}
+			if d > 20 {
+				continue
+			}
+		}
+		if score > bestScore {
+			bestScore = score
+			best = t
+		}
+	}
+	return best
+}
+
+func audiusDownload(id string, mp3Path string) error {
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Get(audiusBase() + "/v1/tracks/" + url.PathEscape(id) + "/stream?app_name=wabot")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("audius stream status %d", resp.StatusCode)
+	}
+	tmp := mp3Path + ".audius"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	_, cerr := io.Copy(f, io.LimitReader(resp.Body, 60<<20))
+	f.Close()
+	defer os.Remove(tmp)
+	if cerr != nil {
+		return cerr
+	}
+	return ffmpegToMP3(tmp, mp3Path)
+}
+
 func extractYouTubeID(s string) string {
         if m := ytURLRe.FindStringSubmatch(strings.TrimSpace(s)); len(m) == 2 {
                 return m[1]
@@ -1097,6 +1209,32 @@ func ScrapeAudio(c *gin.Context) {
                         }
                 }
 
+        if source == "unknown" && forceYtID == "" && time.Since(reqStart) <= 150*time.Second {
+                        aq := query
+                        if dz != nil && dz.Title != "" {
+                                aq = dz.Artist.Name + " " + dz.Title
+                        }
+                        if t := audiusMatch(aq, dz, audiusSearch(aq, 8)); t != nil {
+                                fmt.Printf("[Audio v3] trying Audius: %s - %s\n", t.User.Name, t.Title)
+                                if err := audiusDownload(t.ID, mp3Path); err == nil {
+                                        if durationSane(audioDuration(mp3Path), dzDur(dz)) {
+                                                meta = AudioMetadata{
+                                                        Title:     t.Title,
+                                                        Author:    t.User.Name,
+                                                        Thumbnail: t.Artwork.Large,
+                                                        Duration:  strconv.Itoa(t.Duration),
+                                                        URL:       "https://audius.co" + t.Permalink,
+                                                }
+                                                source = "Audius"
+                                        } else {
+                                                os.Remove(mp3Path)
+                                                fmt.Printf("[Audio v3] audius pick rejected by duration guard\n")
+                                        }
+                                } else {
+                                        fmt.Printf("[Audio v3] audius download failed: %v\n", err)
+                                }
+                        }
+                }
                 // Attempt 3: SoundCloud - post-download preview guard. Skipped
                 // when the YouTube probe already resolved candidates (download
                 // failures are transient; SoundCloud only adds preview junk).
