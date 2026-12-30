@@ -1049,6 +1049,7 @@ func ScrapeAudio(c *gin.Context) {
         // v3.1: direct URL mode - ".audio <YouTube URL>" downloads exactly the
         // linked video (no search, no Deezer/Saavn guessing).
         forceYtID := extractYouTubeID(query)
+        urlID := forceYtID
         if forceYtID != "" {
                 query = "https://www.youtube.com/watch?v=" + forceYtID
                 fmt.Printf("[Audio v3] URL mode, id %s\n", forceYtID)
@@ -1334,7 +1335,10 @@ func ScrapeAudio(c *gin.Context) {
                 return
         }
         if meta.Title == "" {
-                meta.Title = query
+        	meta.Title = query
+        }
+        if urlID != "" && meta.URL == "" {
+        	meta.URL = "https://www.youtube.com/watch?v=" + urlID
         }
         if source != "cache" && !fallbackOnly {
                 if b, err := json.Marshal(meta); err == nil {
