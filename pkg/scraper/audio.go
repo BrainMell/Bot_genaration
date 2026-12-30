@@ -50,6 +50,7 @@ import (
         "sort"
         "strconv"
         "strings"
+        "sync"
         "time"
 
         "github.com/gin-gonic/gin"
@@ -469,6 +470,72 @@ func saavnArtistDisplay(s *saavnSong) string {
 // yt-dlp: YouTube (via WARP) and SoundCloud
 // ---------------------------------------------------------------------------
 
+var (
+        ytWallMu    sync.Mutex
+        ytWallUntil time.Time
+        ytWallRe    = regexp.MustCompile(`(?i)sign in to confirm|not a bot|cookies|login required|page needs to be reloaded|confirm your age`)
+        ytNoiseRe   = regexp.MustCompile(`(?i)\s*[\(\[][^\)\]]*(official|video|audio|lyric|visuali[sz]er|\bhd\b|4k|\bmv\b|remaster)[^\)\]]*[\)\]]`)
+        ytArtistRe  = regexp.MustCompile(`(?i)\s*(-\s*topic|vevo|official)\s*$`)
+)
+
+func ytWallOpen() bool {
+        ytWallMu.Lock()
+        defer ytWallMu.Unlock()
+        return time.Now().Before(ytWallUntil)
+}
+
+func ytWallTrip(reason string) {
+        ytWallMu.Lock()
+        already := time.Now().Before(ytWallUntil)
+        ytWallUntil = time.Now().Add(10 * time.Minute)
+        ytWallMu.Unlock()
+        if !already {
+                fmt.Printf("[Audio v3] YouTube bot-wall detected (%s) - skipping YouTube for 10 min\n", strings.TrimSpace(reason))
+        }
+}
+
+func ytCookieArgs() []string {
+        p := os.Getenv("YTDLP_COOKIES")
+        if p == "" {
+                p = "youtube_cookies.txt"
+        }
+        if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Size() > 0 {
+                return []string{"--cookies", p}
+        }
+        return nil
+}
+
+func ytCleanArtist(a string) string {
+        return strings.TrimSpace(ytArtistRe.ReplaceAllString(strings.TrimSpace(a), ""))
+}
+
+func ytCleanTitle(t string) string {
+        return strings.TrimSpace(ytNoiseRe.ReplaceAllString(t, ""))
+}
+
+func ytOEmbed(id string) (string, string) {
+        client := &http.Client{Timeout: 7 * time.Second}
+        u := "https://www.youtube.com/oembed?format=json&url=" + url.QueryEscape("https://www.youtube.com/watch?v="+id)
+        resp, err := client.Get(u)
+        if err != nil {
+                fmt.Printf("[Audio v3] oembed failed: %v\n", err)
+                return "", ""
+        }
+        defer resp.Body.Close()
+        if resp.StatusCode != 200 {
+                fmt.Printf("[Audio v3] oembed status %d\n", resp.StatusCode)
+                return "", ""
+        }
+        var o struct {
+                Title  string `json:"title"`
+                Author string `json:"author_name"`
+        }
+        if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&o) != nil {
+                return "", ""
+        }
+        return ytCleanTitle(o.Title), ytCleanArtist(o.Author)
+}
+
 func audioProxyURL() string {
         if v := os.Getenv("AUDIO_PROXY_URL"); v != "" {
                 return v
@@ -515,8 +582,8 @@ func ytProbeCandidates(searchQuery string, n int, proxy string) []map[string]int
         // keeps the download as the ONLY heavy YouTube interaction; probing
         // via full extraction used to burn ~15 innertube calls and throttle
         // the shared WARP IP right before the download.
-        args := []string{"ytsearch" + strconv.Itoa(n) + ":" + searchQuery,
-                "--flat-playlist", "--print-json", "--no-warnings", "--skip-download"}
+        args := append(ytCookieArgs(), "ytsearch"+strconv.Itoa(n)+":"+searchQuery,
+                "--flat-playlist", "--print-json", "--no-warnings", "--skip-download")
         if proxy != "" {
                 args = append([]string{"--proxy", proxy}, args...)
         }
@@ -535,6 +602,9 @@ func ytProbeCandidates(searchQuery string, n int, proxy string) []map[string]int
         }
         if len(list) == 0 {
                 fmt.Printf("[Audio v3] yt probe failed: %v: %s\n", err, tailBytes(out, 200))
+                if ytWallRe.Match(out) {
+                        ytWallTrip(tailBytes(out, 120))
+                }
         }
         return list
 }
@@ -595,14 +665,14 @@ func ytDownload(id string, mp3Path string, proxy string) error {
                                 time.Sleep(2 * time.Second)
                         }
                         ctx, cancel := context.WithTimeout(parent, 40*time.Second)
-                        args := []string{"--proxy", proxy,
-                                "https://www.youtube.com/watch?v=" + id,
+                        args := append(ytCookieArgs(), "--proxy", proxy,
+                                "https://www.youtube.com/watch?v="+id,
                                 "-x", "-f", "bestaudio/best", "--audio-format", "mp3", "--audio-quality", "0",
                                 "--no-playlist", "--no-warnings",
                                 "--sleep-requests", "1", "--retries", "2", "--extractor-retries", "2",
                                 "--throttled-rate", "100K",
-                                "--extractor-args", "youtube:player_client=" + cl,
-                                "-o", mp3Path}
+                                "--extractor-args", "youtube:player_client="+cl,
+                                "-o", mp3Path)
                         cmd := exec.CommandContext(ctx, "yt-dlp", args...)
                         out, err := cmd.CombinedOutput()
                         cancel()
@@ -627,9 +697,9 @@ var ytURLRe = regexp.MustCompile(`(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts
 func ytProbeVideo(id string, proxy string) (map[string]interface{}, error) {
         ctx, cancel := execCtx(45 * time.Second)
         defer cancel()
-        args := []string{"--proxy", proxy,
-                "https://www.youtube.com/watch?v=" + id,
-                "--print-json", "--no-warnings", "--skip-download", "--no-playlist"}
+        args := append(ytCookieArgs(), "--proxy", proxy,
+                "https://www.youtube.com/watch?v="+id,
+                "--print-json", "--no-warnings", "--skip-download", "--no-playlist")
         cmd := exec.CommandContext(ctx, "yt-dlp", args...)
         cmd.Env = childEnv()
         out, err := cmd.CombinedOutput()
@@ -734,10 +804,10 @@ func extractYouTubeID(s string) string {
 func ytFormatsHealthy(id string, proxy string) bool {
 	for _, cl := range []string{"tv_embedded", "tv_simply", "mweb"} {
 		ctx, cancel := execCtx(15 * time.Second)
-		args := []string{"--proxy", proxy,
-			"https://www.youtube.com/watch?v=" + id,
+		args := append(ytCookieArgs(), "--proxy", proxy,
+			"https://www.youtube.com/watch?v="+id,
 			"--list-formats", "--no-warnings",
-			"--extractor-args", "youtube:player_client=" + cl}
+			"--extractor-args", "youtube:player_client="+cl)
 		cmd := exec.CommandContext(ctx, "yt-dlp", args...)
 		cmd.Env = childEnv()
 		out, err := cmd.CombinedOutput()
@@ -807,6 +877,13 @@ func ScrapeAudio(c *gin.Context) {
         if forceYtID != "" {
                 query = "https://www.youtube.com/watch?v=" + forceYtID
                 fmt.Printf("[Audio v3] URL mode, id %s\n", forceYtID)
+                if ytWallOpen() {
+                        if t, a := ytOEmbed(forceYtID); t != "" {
+                                query = strings.TrimSpace(a + " " + t)
+                                forceYtID = ""
+                                fmt.Printf("[Audio v3] YouTube walled - URL converted to search: %s\n", query)
+                        }
+                }
         }
         reqStart := time.Now() // v3.1g: one budget for the whole chain (Node timeout is 180s)
         _ = os.MkdirAll("downloads", 0755)
@@ -871,8 +948,9 @@ func ScrapeAudio(c *gin.Context) {
                 proxy := audioProxyURL()
                 ytProbeHadCandidates := false
                 ytThrottled := false
+                _, _ = ytProbeHadCandidates, ytThrottled
                 ytStart := time.Now()
-                if source == "unknown" && proxy != "" {
+                if source == "unknown" && proxy != "" && !ytWallOpen() {
                         searchQ := query
                         artistQ := query
                         if dz != nil && dz.Title != "" {
@@ -883,7 +961,7 @@ func ScrapeAudio(c *gin.Context) {
                                 m  map[string]interface{}
                                 sc float64
                         }
-                        for attempt := 0; attempt < 2 && source == "unknown"; attempt++ {
+                        for attempt := 0; attempt < 2 && source == "unknown" && !ytWallOpen(); attempt++ {
                                 if attempt > 0 {
                                         if time.Since(ytStart) > 95*time.Second {
                                                 break
@@ -957,6 +1035,10 @@ func ScrapeAudio(c *gin.Context) {
                                                 }
                                         } else {
                                                 fmt.Printf("[Audio v3] yt download failed for %s: %v\n", id, err)
+                                                if ytWallRe.MatchString(err.Error()) {
+                                                        ytWallTrip(err.Error())
+                                                        break
+                                                }
                                         }
                                 }
                         }
@@ -965,7 +1047,7 @@ func ScrapeAudio(c *gin.Context) {
                 // Attempt 3: SoundCloud - post-download preview guard. Skipped
                 // when the YouTube probe already resolved candidates (download
                 // failures are transient; SoundCloud only adds preview junk).
-                if source == "unknown" && forceYtID == "" && (!ytProbeHadCandidates || ytThrottled) {
+                if source == "unknown" && forceYtID == "" {
                         fmt.Printf("[Audio v3] trying SoundCloud\n")
                         scQ := query
                         if dz != nil && dz.Title != "" {
