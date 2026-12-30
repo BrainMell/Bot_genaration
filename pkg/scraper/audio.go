@@ -494,7 +494,44 @@ func ytWallTrip(reason string) {
         }
 }
 
-func ytCookieArgs() []string {
+var (
+        ytCapsOnce sync.Once
+        ytCaps     []string
+)
+
+func ytDetectCaps() {
+        ctx, cancel := execCtx(20 * time.Second)
+        defer cancel()
+        cmd := exec.CommandContext(ctx, "yt-dlp", "--help")
+        cmd.Env = childEnv()
+        help, _ := cmd.CombinedOutput()
+        ver := ""
+        vctx, vcancel := execCtx(10 * time.Second)
+        defer vcancel()
+        if vo, err := exec.CommandContext(vctx, "yt-dlp", "--version").Output(); err == nil {
+                ver = strings.TrimSpace(string(vo))
+        }
+        _, denoErr := exec.LookPath("deno")
+        _, nodeErr := exec.LookPath("node")
+        hasJS := strings.Contains(string(help), "--js-runtimes")
+        hasRemote := strings.Contains(string(help), "--remote-components")
+        if hasJS && denoErr != nil && nodeErr == nil {
+                ytCaps = append(ytCaps, "--js-runtimes", "node")
+        }
+        if hasRemote {
+                ytCaps = append(ytCaps, "--remote-components", "ejs:github")
+        }
+        cookies := len(ytCookieFile()) > 0
+        fmt.Printf("[Audio v3] yt-dlp diag: version=%s js-runtimes-flag=%v deno=%v node=%v cookies-file=%v extra-args=%v\n",
+                ver, hasJS, denoErr == nil, nodeErr == nil, cookies, ytCaps)
+        if !hasJS {
+                fmt.Printf("[Audio v3] WARNING: this yt-dlp predates JS-runtime support - update it (yt-dlp -U or pip install -U \"yt-dlp[default]\"); YouTube extraction will fail\n")
+        } else if denoErr != nil && nodeErr != nil {
+                fmt.Printf("[Audio v3] WARNING: no deno or node on PATH - yt-dlp cannot solve YouTube challenges\n")
+        }
+}
+
+func ytCookieFile() []string {
         p := os.Getenv("YTDLP_COOKIES")
         if p == "" {
                 p = "youtube_cookies.txt"
@@ -503,6 +540,12 @@ func ytCookieArgs() []string {
                 return []string{"--cookies", p}
         }
         return nil
+}
+
+func ytBaseArgs() []string {
+        ytCapsOnce.Do(ytDetectCaps)
+        out := append([]string{}, ytCaps...)
+        return append(out, ytCookieFile()...)
 }
 
 func ytCleanArtist(a string) string {
@@ -582,7 +625,7 @@ func ytProbeCandidates(searchQuery string, n int, proxy string) []map[string]int
         // keeps the download as the ONLY heavy YouTube interaction; probing
         // via full extraction used to burn ~15 innertube calls and throttle
         // the shared WARP IP right before the download.
-        args := append(ytCookieArgs(), "ytsearch"+strconv.Itoa(n)+":"+searchQuery,
+        args := append(ytBaseArgs(), "ytsearch"+strconv.Itoa(n)+":"+searchQuery,
                 "--flat-playlist", "--print-json", "--no-warnings", "--skip-download")
         if proxy != "" {
                 args = append([]string{"--proxy", proxy}, args...)
@@ -665,7 +708,7 @@ func ytDownload(id string, mp3Path string, proxy string) error {
                                 time.Sleep(2 * time.Second)
                         }
                         ctx, cancel := context.WithTimeout(parent, 40*time.Second)
-                        args := append(ytCookieArgs(), "--proxy", proxy,
+                        args := append(ytBaseArgs(), "--proxy", proxy,
                                 "https://www.youtube.com/watch?v="+id,
                                 "-x", "-f", "bestaudio/best", "--audio-format", "mp3", "--audio-quality", "0",
                                 "--no-playlist", "--no-warnings",
@@ -697,7 +740,7 @@ var ytURLRe = regexp.MustCompile(`(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts
 func ytProbeVideo(id string, proxy string) (map[string]interface{}, error) {
         ctx, cancel := execCtx(45 * time.Second)
         defer cancel()
-        args := append(ytCookieArgs(), "--proxy", proxy,
+        args := append(ytBaseArgs(), "--proxy", proxy,
                 "https://www.youtube.com/watch?v="+id,
                 "--print-json", "--no-warnings", "--skip-download", "--no-playlist")
         cmd := exec.CommandContext(ctx, "yt-dlp", args...)
@@ -804,7 +847,7 @@ func extractYouTubeID(s string) string {
 func ytFormatsHealthy(id string, proxy string) bool {
 	for _, cl := range []string{"tv_embedded", "tv_simply", "mweb"} {
 		ctx, cancel := execCtx(15 * time.Second)
-		args := append(ytCookieArgs(), "--proxy", proxy,
+		args := append(ytBaseArgs(), "--proxy", proxy,
 			"https://www.youtube.com/watch?v="+id,
 			"--list-formats", "--no-warnings",
 			"--extractor-args", "youtube:player_client="+cl)
