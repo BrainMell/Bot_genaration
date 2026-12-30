@@ -813,6 +813,10 @@ func ytFormatsHealthy(id string, proxy string) bool {
 		out, err := cmd.CombinedOutput()
 		cancel()
 		if err != nil {
+			if ytWallRe.Match(out) {
+				ytWallTrip(tailBytes(out, 120))
+				return false
+			}
 			continue
 		}
 		for _, ln := range strings.Split(string(out), "\n") {
@@ -999,9 +1003,15 @@ func ScrapeAudio(c *gin.Context) {
                                 if len(ranked) > 0 {
                                         topID := strOr(ranked[0].m["id"], "")
                                         if topID != "" && !ytFormatsHealthy(topID, proxy) {
+                                                if ytWallOpen() {
+                                                        break
+                                                }
                                                 fmt.Printf("[Audio v3] yt formats degenerate (throttled IP) - rotating\n")
                                                 warpRotate()
                                                 if !ytFormatsHealthy(topID, proxy) {
+                                                        if ytWallOpen() {
+                                                                break
+                                                        }
                                                         fmt.Printf("[Audio v3] yt still degenerate after rotation - skipping yt branch\n")
                                                         ytThrottled = true
                                                         break
