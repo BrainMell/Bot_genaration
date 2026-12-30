@@ -227,7 +227,7 @@ func downloadAndResizeImage(client *http.Client, url string, targetW, targetH in
                 return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
         }
 
-        data, err := io.ReadAll(resp.Body)
+        data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
         if err != nil {
                 return nil, fmt.Errorf("read failed: %w", err)
         }

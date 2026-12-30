@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"image-service/pkg/utils"
 
@@ -475,11 +476,14 @@ func makeCircular(img image.Image) image.Image {
 }
 
 func downloadImage(url string) (image.Image, error) {
-	resp, err := http.Get(url)
+	resp, err := (&http.Client{Timeout: 20 * time.Second}).Get(url)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
 	img, _, err := image.Decode(resp.Body)
 	if err != nil {
 		return nil, err

@@ -153,9 +153,8 @@ func portraitFighterSprite(class string, index int, maxW, maxH int, facing strin
 		}
 	}
 	img = imaging.Fit(img, maxW, maxH, imaging.NearestNeighbor)
-	native := GetSpriteFacing(file)
-	wantFlip := (facing == "RIGHT" && native == "LEFT") || (facing == "LEFT" && native == "RIGHT")
-	if wantFlip {
+	// class sprites natively face RIGHT; mirror only for a LEFT-facing slot
+	if facing == "LEFT" {
 		img = imaging.FlipH(img)
 	}
 	return img
@@ -958,7 +957,7 @@ func GeneratePortraitCard(c *gin.Context) {
 		portraitCaption(dc, portraitSanitize(req.Caption))
 	}
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode portrait card"})
 		return
@@ -1125,7 +1124,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	rows := []endRow{}
 	if req.Gold > 0 {
-		rows = append(rows, endRow{"ZENI", fmt.Sprintf("+%d", req.Gold)})
+		rows = append(rows, endRow{"COINS", "+" + coinText(req.Gold)})
 	}
 	if req.XP > 0 {
 		rows = append(rows, endRow{"EXPERIENCE", fmt.Sprintf("+%d", req.XP)})
@@ -1179,7 +1178,7 @@ func WriteEndCard(c *gin.Context, req EndCardPayload) {
 	}
 	portraitCaption(dc, portraitSanitize(cap))
 
-	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), 90)
+	buf, ctype, err := utils.EncodeImageToBufferFormat(dc.Image(), c.Query("fmt"), utils.QualityFromQuery(c, 90))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to encode end card"})
 		return

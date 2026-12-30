@@ -82,17 +82,34 @@ func ConvertCard(c *gin.Context) {
         // This ensures the card shows up "large" in WhatsApp.
         // fps=12 first in the chain: fewer frames to scale AND encode (GIF loop
         // feel preserved, duration untouched).
-        cmd := exec.Command("ffmpeg",
-                "-i", inputPath,
-                "-vf", "fps=12,scale=800:800:force_original_aspect_ratio=decrease,pad=800:800:(ow-iw)/2:(oh-ih)/2:color=black",
-                "-c:v", "libx264",
-                "-pix_fmt", "yuv420p",
-                "-preset", "ultrafast",
-                "-crf", "24",
-                "-movflags", "+faststart",
-                "-y", outputPath)
-
-        if output, err := cmd.CombinedOutput(); err != nil {
+        const cardFilter = "[0:v]fps=12,scale=800:800:force_original_aspect_ratio=decrease,format=rgba[fg];color=c=0x0f1017:s=800x800:r=12[bg];[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p"
+        buildArgs := func(alphaDecoder bool) []string {
+                args := []string{}
+                if alphaDecoder {
+                        args = append(args, "-c:v", "libvpx-vp9")
+                }
+                return append(args,
+                        "-i", inputPath,
+                        "-filter_complex", cardFilter,
+                        "-c:v", "libx264",
+                        "-pix_fmt", "yuv420p",
+                        "-preset", "ultrafast",
+                        "-crf", "24",
+                        "-movflags", "+faststart",
+                        "-y", outputPath)
+        }
+        head := make([]byte, 4)
+        if f, ferr := os.Open(inputPath); ferr == nil {
+                f.Read(head)
+                f.Close()
+        }
+        isWebm := head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3
+        output, err := exec.Command("ffmpeg", buildArgs(isWebm)...).CombinedOutput()
+        if err != nil && isWebm {
+                fmt.Printf("[Convert] vp9 alpha decode failed, retrying default decoder: %v\n", err)
+                output, err = exec.Command("ffmpeg", buildArgs(false)...).CombinedOutput()
+        }
+        if err != nil {
                 fmt.Printf("[Convert] FFmpeg error: %v\nOutput: %s\n", err, string(output))
                 c.JSON(500, gin.H{"error": "Conversion failed"})
                 return

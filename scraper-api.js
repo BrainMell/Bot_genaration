@@ -125,9 +125,7 @@ api.get('/pinterest', async (req, res) => {
     if (!query) return res.status(400).json({ error: 'Query required' });
 
     const maxCount = Math.min(parseInt(count) || 10, 60);
-    // Fetch a surplus so the shuffle has material: 3x, clamped to a sane band
-    const fetchTarget = Math.min(Math.max(maxCount * 3, 25), 90);
-    console.log(`[Pinterest-via-Bing] Searching: \`${query}\` (count=${maxCount}, pool=${fetchTarget})`);
+    console.log(`[Pinterest-via-Bing] Searching: \`${query}\` (count=${maxCount})`);
 
     const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
     const HEADERS = {
@@ -154,41 +152,62 @@ api.get('/pinterest', async (req, res) => {
         return urls;
     }
 
-    try {
-        const images = [];
-        const seen = new Set();
-        const MAX_PAGES = 4;
-        const PER_PAGE = 35;
-
-        for (let page = 0; page < MAX_PAGES && images.length < fetchTarget; page++) {
-            const first = page * PER_PAGE + 1;
-            const searchURL = `https://www.bing.com/images/search?q=${encodeURIComponent(query)}&first=${first}&count=${PER_PAGE}&form=HDRSC2`;
-            const response = await fetch(searchURL, {
-                headers: HEADERS,
-                signal: AbortSignal.timeout(20000),
-            });
-            if (!response.ok) throw new Error(`Bing HTTP ${response.status}`);
-            const html = await response.text();
-            const murls = extractMurls(html);
-            for (const u of murls) {
-                if (!seen.has(u)) {
-                    seen.add(u);
-                    images.push(u);
-                    if (images.length >= fetchTarget) break;
+    // 2026-12-12 RELEVANCE FIX (owner: ".g s sticker/image search gives wrong results"):
+    // The old route shuffled a 3x pool pulled from 4 Bing pages of GENERIC web
+    // images, so deep low-ranked, off-topic hits were mixed into every pack.
+    // Now: (1) Pinterest-only pass first (site:pinterest.com), (2) generic
+    // Bing only tops up if Pinterest alone cannot fill the count, (3) shuffle
+    // stays inside the top-ranked window (count + small margin), never the tail.
+    function fetchPool(q, want) {
+        return (async () => {
+            const out = [];
+            const MAX_PAGES = 3;
+            const PER_PAGE = 35;
+            for (let page = 0; page < MAX_PAGES && out.length < want; page++) {
+                const first = page * PER_PAGE + 1;
+                const searchURL = `https://www.bing.com/images/search?q=${encodeURIComponent(q)}&first=${first}&count=${PER_PAGE}&form=HDRSC2`;
+                const response = await fetch(searchURL, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+                if (!response.ok) throw new Error(`Bing HTTP ${response.status}`);
+                const murls = extractMurls(await response.text());
+                if (murls.length === 0) break;
+                for (const u of murls) {
+                    if (!/^https:\/\//i.test(u)) continue;
+                    out.push(u);
+                    if (out.length >= want) break;
                 }
             }
-            if (murls.length === 0) break; // no more results
-        }
+            return out;
+        })();
+    }
 
-        // Fisher-Yates shuffle over the whole pool, then slice. The response
-        // size stays `count`, but WHICH images you get rotates per search.
-        for (let i = images.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [images[i], images[j]] = [images[j], images[i]];
+    try {
+        const seen = new Set();
+        const take = (list, into) => { for (const u of list) { if (!seen.has(u)) { seen.add(u); into.push(u); } } };
+        // window = requested count plus a modest margin for variety
+        const windowSize = Math.min(maxCount + Math.max(6, Math.ceil(maxCount * 0.5)), 60);
+
+        const pinPool = [];
+        try { take(await fetchPool('site:pinterest.com ' + query, windowSize), pinPool); }
+        catch (e) { console.warn('[Pinterest-via-Bing] pinterest pass failed:', e.message); }
+
+        let images;
+        if (pinPool.length >= maxCount) {
+            images = pinPool;
+        } else {
+            const topUp = [];
+            take(await fetchPool(query, windowSize), topUp);
+            images = pinPool.concat(topUp); // pinterest hits keep priority, generic fills the rest
         }
+        images = images.slice(0, windowSize);
+
+        // Shuffle within the pinterest tier and the top-up tier separately so
+        // relevance order between tiers is preserved.
+        const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+        const pinCount = Math.min(pinPool.length, images.length);
+        images = shuffle(images.slice(0, pinCount)).concat(shuffle(images.slice(pinCount)));
         const picked = images.slice(0, maxCount);
 
-        console.log(`[Pinterest-via-Bing] Pool ${images.length} -> picked ${picked.length} (shuffled)`);
+        console.log(`[Pinterest-via-Bing] Pool ${images.length} (pinterest=${pinPool.length}) -> picked ${picked.length}`);
         res.json({ images: picked, count: picked.length });
     } catch (err) {
         console.error('[Pinterest-via-Bing] Error:', err.message);

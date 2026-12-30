@@ -8,319 +8,61 @@ import (
 )
 
 var CharacterSprites = map[string][]string{
-	"FIGHTER":      {"Fighter1.png", "fighter2.png", "fighter3.png"},
-	"SCOUT":        {"scout1.png", "scout2.png", "scout3.png", "sout4.png"},
-	"APPRENTICE":   {"apprentice1.png", "apprentice2.png", "apprentice3.png", "apprentice4.png"},
-	"ACOLYTE":      {"acolyte.png"},
-	"WARRIOR":      {"warrior1.png", "warrior2.png", "warrior3.png", "warrior4.png"},
-	"WARLORD":      {"Warlord1.png", "warlord2.png", "warlord3.png"},
-	"BERSERKER":    {"Berserker1.png", "Berserker2.png", "Berserker3.png"},
-	"DOOMSLAYER":   {"DoomSlayer1.png", "DoomSlayer2.png"},
-	"PALADIN":      {"Paladin (1).png", "Paladin (2).png", "Paladin (3).png", "Paladin (4).png", "Paladin (5).png", "Paladin (6).png", "Paladin (7).png", "Paladin (8).png"},
-	"TEMPLAR":      {"Templar (1).png", "Templar (2).png", "Templar (3).png", "Templar (4).png", "Templar (5).png", "Templar (6).png", "Templar (7).png", "Templar (8).png", "Templar (9).png"},
-	"ROGUE":        {"Rogue (1).png", "Rogue (2).png", "Rogue (3).png", "Rogue (4).png"},
-	"NIGHTBLADE":   {"Nightblade (1).png", "Nightblade (2).png", "Nightblade (3).png", "Nightblade (4).png", "Nightblade (5).png", "Nightblade (6).png"},
-	"MONK":         {"Monk.png"},
-	"ZENMASTER":    {"zenmaster.png"},
-	"NINJA":        {"ninja (1).png", "ninja (2).png", "ninja (3).png", "ninja (4).png", "ninja (5).png"},
-	"MAGE":         {"archmage (1).png", "archmage (2).png", "archmage (3).png", "archmage (4).png", "archmage (5).png"},
-	"ARCHMAGE":     {"archmage (6).png", "archmage (7).png", "archmage (8).png", "archmage (9).png", "archmage (10).png", "archmage (11).png", "archmage (12).png"},
-	"WARLOCK":      {"voidwalker (1).png", "voidwalker (2).png", "voidwalker (3).png", "voidwalker (4).png"},
-	"VOIDWALKER":   {"voidwalker (5).png", "voidwalker (6).png", "voidwalker (7).png", "voidwalker (8).png", "voidwalker (9).png"},
-	"ELEMENTALIST": {"elementalist (1).png", "elementalist (2).png", "elementalist (3).png", "elementalist (4).png"},
-	"CLERIC":       {"cleric (1).png", "cleric (2).png", "cleric (3).png", "cleric (4).png", "cleric (5).png", "cleric (6).png"},
-	"SAINT":        {"saint (1).png", "saint (2).png", "saint (3).png", "saint (4).png"},
-	"DRUID":        {"druid (1).png", "druid (2).png", "druid (3).png", "druid (4).png", "druid (5).png", "druid (6).png"},
-	"ARCHDRUID":    {"archdruid (1).png", "archdruid (2).png", "archdruid (3).png", "archdruid (4).png", "archdruid (5).png", "archdruid (6).png", "archdruid (7).png", "archdruid (8).png", "archdruid (9).png"},
-	"NECROMANCER":  {"necromancer.png"},
-	"LICH":         {"lich.png"},
-	"MERCHANT":     {"merchant.png"},
-	"TYCOON":       {"tycoon.png"},
-	"CHRONOMANCER": {"timelord (1).png", "timelord (2).png", "timelord (3).png", "timelord (4).png", "timelord (5).png"},
-	"TIMELORD":     {"timelord (1).png", "timelord (2).png", "timelord (3).png", "timelord (4).png", "timelord (5).png"},
-	"SAMURAI":      {"samuri (1).png", "samuri (2).png", "samuri (3).png", "samuri (4).png", "samuri (5).png", "samuri (6).png", "samuri (7).png", "samuri (8).png", "samuri (9).png", "samuri (10).png", "samuri (11).png"},
-	"GOD_HAND":     {"God_hand (1).png", "God_hand (2).png"},
-	"DRAGONSLAYER": {"warrior1.png", "warrior2.png", "warrior3.png", "warrior4.png"},
-	"REAPER":       {"necromancer.png"},
-	"BARD":         {"acolyte.png"},
-	"ARTIFICER":    {"apprentice1.png", "apprentice2.png", "apprentice3.png", "apprentice4.png"},
-	"AVATAR":       {"elementalist (1).png", "elementalist (2).png", "elementalist (3).png", "elementalist (4).png"},
-	// Ascended classes - mapped to closest thematic sprites
-	"DRAGON_GOD":     {"DoomSlayer1.png", "DoomSlayer2.png"},
-	"DRAGON_LORD":    {"Warlord1.png", "warlord2.png", "warlord3.png"},
-	"KAGE":           {"ninja (1).png", "ninja (2).png", "ninja (3).png", "ninja (4).png", "ninja (5).png"},
-	"SHOGUN":         {"samuri (1).png", "samuri (2).png", "samuri (3).png"},
-	"VIRTUOSO":       {"acolyte.png"},
-	"GRAND_INVENTOR": {"apprentice1.png", "apprentice2.png"},
+        "FIGHTER":      {"Fighter1.png", "fighter2.png", "fighter3.png"},
+        "SCOUT":        {"scout1.png", "scout2.png", "scout3.png", "sout4.png"},
+        "APPRENTICE":   {"apprentice1.png", "apprentice2.png", "apprentice3.png", "apprentice4.png"},
+        "ACOLYTE":      {"acolyte.png"},
+        "WARRIOR":      {"warrior1.png", "warrior2.png", "warrior3.png", "warrior4.png"},
+        "WARLORD":      {"Warlord1.png", "warlord2.png", "warlord3.png"},
+        "BERSERKER":    {"Berserker1.png", "Berserker2.png", "Berserker3.png"},
+        "DOOMSLAYER":   {"DoomSlayer1.png", "DoomSlayer2.png"},
+        "PALADIN":      {"Paladin (1).png", "Paladin (2).png", "Paladin (3).png", "Paladin (4).png", "Paladin (5).png", "Paladin (6).png", "Paladin (7).png", "Paladin (8).png"},
+        "TEMPLAR":      {"Templar (1).png", "Templar (2).png", "Templar (3).png", "Templar (4).png", "Templar (5).png", "Templar (6).png", "Templar (7).png", "Templar (8).png", "Templar (9).png"},
+        "ROGUE":        {"Rogue (1).png", "Rogue (2).png", "Rogue (3).png", "Rogue (4).png"},
+        "NIGHTBLADE":   {"Nightblade (1).png", "Nightblade (2).png", "Nightblade (3).png", "Nightblade (4).png", "Nightblade (5).png", "Nightblade (6).png"},
+        "MONK":         {"Monk.png"},
+        "ZENMASTER":    {"zenmaster.png"},
+        "NINJA":        {"ninja (1).png", "ninja (2).png", "ninja (3).png", "ninja (4).png", "ninja (5).png"},
+        "MAGE":         {"archmage (1).png", "archmage (2).png", "archmage (3).png", "archmage (4).png", "archmage (5).png"},
+        "ARCHMAGE":     {"archmage (6).png", "archmage (7).png", "archmage (8).png", "archmage (9).png", "archmage (10).png", "archmage (11).png", "archmage (12).png"},
+        "WARLOCK":      {"voidwalker (1).png", "voidwalker (2).png", "voidwalker (3).png", "voidwalker (4).png"},
+        "VOIDWALKER":   {"voidwalker (5).png", "voidwalker (6).png", "voidwalker (7).png", "voidwalker (8).png", "voidwalker (9).png"},
+        "ELEMENTALIST": {"elementalist (1).png", "elementalist (2).png", "elementalist (3).png", "elementalist (4).png"},
+        "CLERIC":       {"cleric (1).png", "cleric (2).png", "cleric (3).png", "cleric (4).png", "cleric (5).png", "cleric (6).png"},
+        "SAINT":        {"saint (1).png", "saint (2).png", "saint (3).png", "saint (4).png"},
+        "DRUID":        {"druid (1).png", "druid (2).png", "druid (3).png", "druid (4).png", "druid (5).png", "druid (6).png"},
+        "ARCHDRUID":    {"archdruid (1).png", "archdruid (2).png", "archdruid (3).png", "archdruid (4).png", "archdruid (5).png", "archdruid (6).png", "archdruid (7).png", "archdruid (8).png", "archdruid (9).png"},
+        "NECROMANCER":  {"necromancer.png"},
+        "LICH":         {"lich.png"},
+        "MERCHANT":     {"merchant.png"},
+        "TYCOON":       {"tycoon.png"},
+        "CHRONOMANCER": {"timelord (1).png", "timelord (2).png", "timelord (3).png", "timelord (4).png", "timelord (5).png"},
+        "TIMELORD":     {"timelord (1).png", "timelord (2).png", "timelord (3).png", "timelord (4).png", "timelord (5).png"},
+        "SAMURAI":      {"samuri (1).png", "samuri (2).png", "samuri (3).png", "samuri (4).png", "samuri (5).png", "samuri (6).png", "samuri (7).png", "samuri (8).png", "samuri (9).png", "samuri (10).png", "samuri (11).png"},
+        "GOD_HAND":     {"God_hand (1).png", "God_hand (2).png"},
+        "DRAGONSLAYER": {"warrior1.png", "warrior2.png", "warrior3.png", "warrior4.png"},
+        "REAPER":       {"necromancer.png"},
+        "BARD":         {"acolyte.png"},
+        "ARTIFICER":    {"apprentice1.png", "apprentice2.png", "apprentice3.png", "apprentice4.png"},
+        "AVATAR":       {"elementalist (1).png", "elementalist (2).png", "elementalist (3).png", "elementalist (4).png"},
+        // Ascended classes - mapped to closest thematic sprites
+        "DRAGON_GOD":     {"DoomSlayer1.png", "DoomSlayer2.png"},
+        "DRAGON_LORD":    {"Warlord1.png", "warlord2.png", "warlord3.png"},
+        "KAGE":           {"ninja (1).png", "ninja (2).png", "ninja (3).png", "ninja (4).png", "ninja (5).png"},
+        "SHOGUN":         {"samuri (1).png", "samuri (2).png", "samuri (3).png"},
+        "VIRTUOSO":       {"acolyte.png"},
+        "GRAND_INVENTOR": {"apprentice1.png", "apprentice2.png"},
 }
 
-// Auto-generated by scripts/generate_sprite_facing.py
-// Records the default facing direction of each character sprite.
-// The renderer uses this to decide whether to flip a sprite so
-// ALL players face RIGHT (toward enemies) in PvE.
-// round-22 (47-l6, owner mass-audit 17:24Z via .j facetest): 50 rows
-// flipped LEFT->RIGHT, cleric (3) + archdruid (2) CENTER->LEFT, samuri
-// (11) removed — synced with the box2 abyssScene.js tables same pass.
+// SpriteFacing is the facing table for LEGACY / SUMMON-STYLE sprite names
+// only. Player sprites (assets/rpgasset/characters) and enemy sprites
+// (assets/rpgasset/enemies) are NOT in this table any more: the art files
+// themselves were mirrored so that
+//   - every player sprite natively faces RIGHT, and
+//   - every enemy sprite natively faces LEFT
+// (CENTER / frontal art stays as-is). See flipPlayerForSide /
+// flipEnemyForSide. Do not re-add rows for those two folders - fix the PNG.
 var SpriteFacing = map[string]string{
-	// ── ROUND-19 TWIN RE-AUDIT 2026-10-10 (owner: evaluate EVERY sprite
-	// individually, mark L/R) ── mirrored-twin contact sheets for all 138 class
-	// sprites, then 8-14x bisector head zooms on every disputed/unreadable one
-	// (46 chunks + 24 second-pass zooms, scout anchor re-verified). 36 rows
-	// corrected from the round-18 table: the round-18 fighter-family flip was
-	// itself inverted (Fighter1/fighter2/fighter3/warrior3 are natively RIGHT,
-	// restoring the round-4 ground truth), acolyte/apprentice(1,3)/
-	// archmage(10,12)/cleric(1,6)/druid(1)/elementalist(1)/Berserker1/
-	// God_hand(1)/Monk/timelord(1,5)/voidwalker(7)/zenmaster flipped the other
-	// way, merchant/Nightblade(6)/samuri(2,7)/warrior1/voidwalker(2,8,9)/
-	// archdruid(7,9)/timelord(2) revert, and 5 featureless/masked faces moved
-	// to CENTER (the only verdict that cannot face the wrong way).
-	// Players always render right-facing (flipForSide); PVP pairs face each
-	// other; CENTER never flips.
-	// facing the wrong way across regular dungeons and pvp") ──
-	// METHOD: all 130 class sprites pulled from assets; full-body 4-6x bisector
-	// sheets first, then a 10x head-zoom pass with a mirrored twin beside every
-	// disputed sprite (original vs FlipH side by side). Highest-zoom read wins.
-	// ANCHOR CHECK: scout1-4 kept RIGHT (owner-verified in production post-R4) —
-	// the reading methodology reproduces the known-good anchor.
-	// 49 rows change: 42 L/R corrections (whole ART FAMILIES were inverted:
-	// fighter/apprentice/rogue/ninja(1)/zenmaster/archmage(2,9,12)/druid(1,2)/
-	// archdruid(3,4,6,9)/timelord(1,3,5)/samuri(2,5,6,7)/cleric(2,5)/saint(4)/
-	// Templar(9) were natively LEFT but registered RIGHT; warrior1/DoomSlayer1/
-	// Nightblade(6)/merchant/samuri(2,7)/God_hand(2) the reverse) + 7 masked or
-	// sub-readable sprites moved to CENTER (never flips — the only verdict that
-	// cannot face the wrong way on symmetric art).
-	// 💡 ROUND-4 RE-AUDIT 2026-09-11 - FULL REPLACEMENT of the round-3 table.
-	// WHY: the owner proved round 3 was wrong IN PRODUCTION (his Scout stood
-	// back-to-the-opponent in live PvP). Root cause: round 3 systematically
-	// inverted many entries (scout1-4.png are RIGHT-facing art but were
-	// registered LEFT -> flipForSide flipped them -> facing AWAY).
-	// METHOD THIS ROUND (per owner directive: look at EVERY sprite, mark it):
-	//  1) All 138 character PNGs rendered onto labelled contact sheets with a
-	//     magenta centre line (4x3 grids, 12 sheets).
-	//  2) A skin-tone centre-of-mass heuristic (head zone, top 35%) scored
-	//     every sprite as a cross-check.
-	//  3) Every disagreement + every helmeted/no-skin sprite was re-inspected
-	//     on 6x head zooms. Visual read wins; heuristic only confirms.
-	// Ground truths pinned: scout1-4 = RIGHT (face clearly right of centre),
-	// Fighter1 = RIGHT. 57 entries differ from round 3.
-	"Berserker1.png":       "LEFT",
-	"Berserker2.png":       "RIGHT",
-	"Berserker3.png":       "CENTER",
-	"DoomSlayer1.png":      "RIGHT",
-	"DoomSlayer2.png":      "RIGHT",
-	"Fighter1.png":         "RIGHT",
-	"God_hand (1).png":     "RIGHT",
-	"God_hand (2).png":     "RIGHT",
-	"Monk.png":             "RIGHT",
-	"Nightblade (1).png":   "LEFT",
-	"Nightblade (2).png":   "CENTER",
-	"Nightblade (3).png":   "CENTER",
-	"Nightblade (4).png":   "RIGHT",
-	"Nightblade (5).png":   "RIGHT",
-	"Nightblade (6).png":   "RIGHT",
-	"Paladin (1).png":      "CENTER",
-	"Paladin (2).png":      "CENTER",
-	"Paladin (3).png":      "LEFT",
-	"Paladin (4).png":      "LEFT",
-	"Paladin (5).png":      "CENTER",
-	"Paladin (6).png":      "LEFT",
-	"Paladin (7).png":      "LEFT",
-	"Paladin (8).png":      "RIGHT",
-	"Rogue (1).png":        "RIGHT",
-	"Rogue (2).png":        "RIGHT",
-	"Rogue (3).png":        "RIGHT",
-	"Rogue (4).png":        "RIGHT",
-	"Templar (1).png":      "RIGHT",
-	"Templar (2).png":      "RIGHT",
-	"Templar (3).png":      "RIGHT",
-	"Templar (4).png":      "RIGHT",
-	"Templar (5).png":      "LEFT",
-	"Templar (6).png":      "CENTER",
-	"Templar (7).png":      "RIGHT",
-	"Templar (8).png":      "CENTER",
-	"Templar (9).png":      "RIGHT",
-	"Warlord1.png":         "CENTER",
-	"acolyte.png":          "LEFT",
-	"apprentice1 copy.png": "RIGHT",
-	"apprentice1.png":      "RIGHT",
-	"apprentice2.png":      "RIGHT",
-	"apprentice3.png":      "RIGHT",
-	"apprentice4.png":      "RIGHT",
-	"archdruid (1).png":    "RIGHT",
-	"archdruid (2).png":    "LEFT",
-	"archdruid (3).png":    "RIGHT",
-	"archdruid (4).png":    "RIGHT",
-	"archdruid (5).png":    "CENTER",
-	"archdruid (6).png":    "RIGHT",
-	"archdruid (7).png":    "RIGHT",
-	"archdruid (8).png":    "RIGHT",
-	"archdruid (9).png":    "RIGHT",
-	"archmage (1).png":     "RIGHT",
-	"archmage (10).png":    "RIGHT",
-	"archmage (11).png":    "CENTER",
-	"archmage (12).png":    "RIGHT",
-	"archmage (2).png":     "CENTER",
-	"archmage (3).png":     "CENTER",
-	"archmage (4).png":     "RIGHT",
-	"archmage (5).png":     "CENTER",
-	"archmage (6).png":     "CENTER",
-	"archmage (7).png":     "RIGHT",
-	"archmage (8).png":     "RIGHT",
-	"archmage (9).png":     "RIGHT",
-	"cleric (1).png":       "LEFT",
-	"cleric (2).png":       "RIGHT",
-	"cleric (3).png":       "LEFT",
-	"cleric (4).png":       "RIGHT",
-	"cleric (5).png":       "RIGHT",
-	"cleric (6).png":       "LEFT",
-	"druid (1).png":        "RIGHT",
-	"druid (10).png":       "LEFT",
-	"druid (11).png":       "CENTER",
-	"druid (12).png":       "RIGHT",
-	"druid (13).png":       "LEFT",
-	"druid (2).png":        "RIGHT",
-	"druid (3).png":        "RIGHT",
-	"druid (4).png":        "LEFT",
-	"druid (5).png":        "LEFT",
-	"druid (6).png":        "RIGHT",
-	"druid (7).png":        "RIGHT",
-	"druid (8).png":        "LEFT",
-	"druid (9).png":        "CENTER",
-	"elementalist (1).png": "LEFT",
-	"elementalist (2).png": "LEFT",
-	"elementalist (3).png": "RIGHT",
-	"elementalist (4).png": "CENTER",
-	"fighter2.png":         "RIGHT",
-	"fighter3.png":         "RIGHT",
-	"lich.png":             "CENTER",
-	"merchant.png":         "RIGHT",
-	"necromancer.png":      "CENTER",
-	"ninja (1).png":        "RIGHT",
-	"ninja (2).png":        "RIGHT",
-	"ninja (3).png":        "RIGHT",
-	"ninja (4).png":        "RIGHT",
-	"ninja (5).png":        "RIGHT",
-	"saint (1).png":        "LEFT",
-	"saint (2).png":        "RIGHT",
-	"saint (3).png":        "RIGHT",
-	"saint (4).png":        "RIGHT",
-	"samuri (1).png":       "LEFT",
-	"samuri (10).png":      "RIGHT",
-	"samuri (2).png":       "RIGHT",
-	"samuri (3).png":       "RIGHT",
-	"samuri (4).png":       "RIGHT",
-	"samuri (5).png":       "RIGHT",
-	"samuri (6).png":       "LEFT",
-	"samuri (7).png":       "RIGHT",
-	"samuri (8).png":       "LEFT",
-	"samuri (9).png":       "RIGHT",
-	"scout1.png":           "RIGHT",
-	"scout2.png":           "RIGHT",
-	"scout3.png":           "RIGHT",
-	"sout4.png":            "RIGHT",
-	"timelord (1).png":     "RIGHT",
-	"timelord (2).png":     "RIGHT",
-	"timelord (3).png":     "RIGHT",
-	"timelord (4).png":     "RIGHT",
-	"timelord (5).png":     "RIGHT",
-	"tycoon.png":           "RIGHT",
-	// 💡 ROUND-21 (owner 2026-10-20: "purge all the A.I generated enemies"):
-	// the round-19 dusk-bestiary facing rows died WITH the bestiary files
-	// (AI art deleted from assets). The replacement boss sprites are the
-	// owner's own front-facing pack singles — hybrides (1) keeps its
-	// audited LEFT row above; everything else needs no flip.
-	"voidwalker (1).png": "RIGHT",
-	"voidwalker (2).png": "RIGHT",
-	"voidwalker (3).png": "RIGHT",
-	"voidwalker (4).png": "RIGHT",
-	"voidwalker (5).png": "CENTER",
-	"voidwalker (6).png": "CENTER",
-	"voidwalker (7).png": "RIGHT",
-	"voidwalker (8).png": "RIGHT",
-	"voidwalker (9).png": "RIGHT",
-	"warlord2.png":       "RIGHT",
-	"warlord3.png":       "LEFT",
-	// round-20 vision audit (owner: 'the warrior was already facing right you
-	// inverted him to left'): 12x bisector head zooms on the real bytes prove
-	// the WHOLE warrior family is natively RIGHT — warrior1/2/4 were wrongly
-	// re-filed LEFT in round-19, mirroring them to face away from the enemy
-	// wing in PvE and away from p1 in PvP. warrior3 stays RIGHT.
-	"warrior1.png":  "RIGHT",
-	"warrior2.png":  "RIGHT",
-	"warrior3.png":  "RIGHT",
-	"warrior4.png":  "RIGHT",
-	"zenmaster.png": "RIGHT",
-
-        // ── Boss N/S pairs. The _S variants are MIRRORED art of the _N variants,
-        // so their facing is OPPOSITE. Verified visually on contact sheets:
-        // boss_11 scythe swaps sides N->S; boss_12 same. boss_0 spiders are
-        // symmetric front art (round 3 said LEFT - wrong, never flips now).
-        "boss_0_N.png":  "CENTER",
-        "boss_0_S.png":  "CENTER",
-        "boss_10_N.png": "CENTER",
-        "boss_10_S.png": "CENTER",
-        "boss_11_N.png": "LEFT",
-        "boss_11_S.png": "RIGHT",
-        "boss_12_N.png": "LEFT",
-        "boss_12_S.png": "RIGHT",
-        "boss_13_N.png": "LEFT",
-        "boss_13_S.png": "RIGHT",
-        "boss_1_N.png":  "CENTER",
-        "boss_1_S.png":  "CENTER",
-        "boss_2_N.png":  "CENTER",
-        "boss_2_S.png":  "CENTER",
-        "boss_3_N.png":  "CENTER",
-        "boss_3_S.png":  "CENTER",
-        "boss_4_N.png":  "CENTER",
-        "boss_4_S.png":  "CENTER",
-        "boss_5_N.png":  "CENTER",
-        "boss_5_S.png":  "CENTER",
-        "boss_6_N.png":  "CENTER",
-        "boss_6_S.png":  "CENTER",
-        "boss_7_N.png":  "CENTER",
-        "boss_7_S.png":  "CENTER",
-        "boss_9_N.png":  "CENTER",
-        "boss_9_S.png":  "CENTER",
-
-        // ── Extracted MOB battle frames (2026-09-11). The *_single.png files were
-        // MULTI-FRAME GRIDS (3x5 poses per file) - rendering them whole was the
-        // "enemies are entire spritesheets" bug. They are now frame-extracted to
-        // *_frame.png; facing classified visually on the audit sheet.
-        "goblin_frame.png":   "LEFT",
-        "kobold_frame.png":   "LEFT",
-        "gnoll_frame.png":    "LEFT",
-        "sahuagin_frame.png": "LEFT",
-        "skeleton_frame.png": "LEFT",
-        "slime_frame.png":    "CENTER",
-        "werewolf_frame.png": "LEFT",
-        "wolf_frame.png":     "LEFT",
-        "troll_frame.png":    "LEFT",
-        "crab_frame.png":     "LEFT",
-        "bat_frame.png":      "RIGHT",
-        "boar_still.png":     "RIGHT",
-
-        // hunt animals (LPC family, 2026-09-12) - single frames, native facing
-        // verified per-file: rabbit hops RIGHT; deer & bear are LEFT-profile art
-        "rabbit_lpc.png": "RIGHT",
-        "deer_lpc.png":   "LEFT",
-        "bear_lpc.png":   "LEFT",
-
-        // element-family 64x96 mobs + boss tiers: front-facing symmetric art →
-        // CENTER (no flip is a visual no-op on symmetric art). hybrides (1) has a
-        // readable left profile and keeps LEFT.
-        "hybrides (1).png": "LEFT",
-        // round-20 enemy audit: 6-sheet bisector pass over all 113 single-frame
-        // combat files — every element/tier-boss/boss-pair/frame row re-verified;
-        // hybrides (7) is the only file with a real directional bias (eye glint
-        // + face sit right of the bisector at 8x, back-crystals left) → RIGHT.
-        "hybrides (7).png": "RIGHT",
-
-        // ── summon pngs (sparklinlabs). ROUND-20 SYNC to the owner-approved
-        // round-17 bisector audit (Node SUMMON_FACES_*): 13 species natively
-        // RIGHT, 13 frontal, ZERO natively-left. The stale round-4 rows here
-        // (dragon/boglurk/frostpeep/yeti/reptile LEFT) flipped ally summons
-        // toward the hero's back via flipForSide(...,true) — same defect class
-        // the owner rejected in rounds 16/17. bat/tidalmaw are frontal now.
         "bat.png":          "CENTER",
         "boar.png":         "RIGHT",
         "boglurk.png":      "RIGHT",
@@ -621,97 +363,97 @@ var BossSprites = map[string][]string{
 // wraiths haunt frost, seraphs take the heavens — and ONLY the genuinely
 // mechanical bosses (CLOCKWORK TITAN, MECH GOD) keep robot art. Mirrored 1:1
 // by BOSS_SPLASH_SPRITES in guildAdventure.js (combat scene = source of truth).
+// 2026-12-12 (owner): the 16 remaining dusk-bestiary creature files were
+// removed from the pool (assets deleted). Every boss name that used them now
+// maps to the owner's collected packs - values identical to Node's
+// BOSS_SPLASH_SPRITES (guildAdventure.js), which already made this switch.
 var BossNameSprites = map[string]string{
-	// 💡 ROUND-21 2026-10-20 (owner: "purge all the A.I generated enemies
-	// you made"): the round-13 dusk bestiary was AI-generated art and is
-	// GONE (files deleted from assets + bot repo). Every boss now renders
-	// from the owner's OWN collected sprite packs with thematic
-	// assignments that keep round-19's diversity ruling — fire bosses
-	// burn red, wraiths haunt frost, golems take earth, leviathans swim —
-	// and ONLY the genuinely mechanical bosses keep robot art.
-	// Mirrored 1:1 by BOSS_SPLASH_SPRITES in guildAdventure.js.
-	// ═══ S/SS/SSS-rank dungeon bosses ═══
-	"PRIMORDIAL CHAOS": "calamaties (2).png",
-	"ELDER CHAOS":      "calamaties (1).png",
-	"VOID TITAN":       "calamaties (3).png",
-	"ABYSSAL GOD":      "calamaties (5).png",
-	"MUTATION PRIME":   "mutated (2).png",
-	"ELEMENTAL ARCHON": "highlevelbosses (10).png",
-	// ═══ Mid-level bosses ═══
-	"THE INFECTED COLOSSUS": "midlevelbosses (1).png",
-	"INFECTED COLOSSUS":     "midlevelbosses (1).png",
-	"MUTATED OVERSEER":      "mutated (4).png",
-	"CORRUPTED GUARDIAN":    "midlevelbosses (2).png",
-	"STONE HULK":            "earth (1).png",
-	"CRYSTAL CORRUPTED":     "hybrides (3).png",
-	"EARTH WARDEN":          "earth (2).png",
-	"FROST GHOUL":           "ice (1).png",
-	"GLACIAL BEAST":         "ice (2).png",
-	// ═══ High-level bosses ═══
-	"MAGMA BRUTE":     "fire (5).png",
-	"HELLFIRE DEMON":  "fire (7).png",
-	"ABYSSAL HORROR":  "hybrides (2).png",
-	"TSUNAMI WALKER":  "water (4).png",
-	"BLIZZARD WRAITH": "ice (3).png",
-	"GRAVEYARD LORD":  "mutated (3).png",
-	"SHADOW LORD":     "hybrides (1).png",
-	// ═══ Dragon bosses ═══
-	"IGNEEL THE FIRE KING": "fire (8).png",
-	"ANCIENT DRAGON":       "fire (11).png",
-	"ETERNAL DRAGON":       "water (6).png",
-	"ELDER FLAME":          "fire (6).png",
-	// ═══ Trial bosses ═══
-	"ARCANE SENTINEL":       "highlevelbosses (11).png",
-	"LICH KING":             "mutated (5).png",
-	"SHADOW STALKER":        "hybrides (1).png",
-	"VOID ASSASSIN":         "hybrides (4).png",
-	"IRON BODY GRANDMASTER": "midlevelbosses (3).png",
-	"ANCIENT WURM":          "earth (3).png",
-	"SOUL EATER":            "mutated (6).png",
-	"ABYSSAL WHISPER":       "highlevelbosses (12).png",
-	"ELEMENTAL PRIMORDIAL":  "highlevelbosses (10).png",
-	"PRIME ELEMENT":         "highlevelbosses (13).png",
-	"VOID NECROMANCER":      "hybrides (5).png",
-	"CHRONOS WARDEN":        "highlevelbosses (7).png",
-	"TIME EATER":            "midlevelbosses (4).png",
-	"HEAVENLY GUARDIAN":     "midlevelbosses (5).png",
-	"SERAPHIM PRIME":        "midlevelbosses (6).png",
-	"FOREST ANCESTOR":       "earth (4).png",
-	"GAIA SENTINEL":         "earth (5).png",
-	"GOLDEN GOLEM":          "midlevelbosses (7).png",
-	"TREASURE HOARDER":      "calamaties (6).png",
-	"SOUND REAPER":          "mutated (7).png",
-	"MAESTRO OF VOID":       "hybrides (6).png",
-	// genuinely mechanical bosses keep the mecha family
-	"CLOCKWORK TITAN":       "boss_0_S.png",
-	"MECH GOD":              "boss_3_S.png",
-	"DEMON LORD":            "hybrides (7).png",
-	"PRIMORDIAL EVIL":       "calamaties (2).png",
-	"LEVIATHAN":             "water (7).png",
-	"LEVIATHAN SPAWN ALPHA": "water (4).png",
-	"INFERNAL OVERLORD":     "fire (5).png",
-	"PRIMORDIAL FLAME":      "fire (8).png",
-	"PERMAFROST TITAN":      "ice (2).png",
+        // ═══ S/SS/SSS-rank dungeon bosses ═══
+        "PRIMORDIAL CHAOS": "calamaties (2).png",
+        "ELDER CHAOS":      "calamaties (1).png",
+        "VOID TITAN":       "calamaties (3).png",
+        "ABYSSAL GOD":      "calamaties (5).png",
+        "MUTATION PRIME":   "mutated (2).png",
+        "ELEMENTAL ARCHON": "highlevelbosses (10).png",
+
+        // ═══ Mid-level bosses ═══
+        "THE INFECTED COLOSSUS": "midlevelbosses (1).png",
+        "INFECTED COLOSSUS":     "midlevelbosses (1).png",
+        "MUTATED OVERSEER":      "mutated (4).png",
+        "CORRUPTED GUARDIAN":    "corrupted_guardian.png",
+        "STONE HULK":            "gloom_brute.png",
+        "CRYSTAL CORRUPTED":     "hybrides (3).png",
+        "EARTH WARDEN":          "earth (2).png",
+        "FROST GHOUL":           "ice (1).png",
+        "GLACIAL BEAST":         "ice (2).png",
+
+        // ═══ High-level bosses ═══
+        "MAGMA BRUTE":     "fire (5).png",
+        "HELLFIRE DEMON":  "fire (7).png",
+        "ABYSSAL HORROR":  "hybrides (2).png",
+        "TSUNAMI WALKER":  "water (4).png",
+        "BLIZZARD WRAITH": "ice (3).png",
+        "GRAVEYARD LORD":  "mutated (3).png",
+        "SHADOW LORD":     "hybrides (1).png",
+
+        // ═══ Dragon bosses ═══
+        "IGNEEL THE FIRE KING": "fire (8).png",
+        "ANCIENT DRAGON":       "fire (11).png",
+        "ETERNAL DRAGON":       "water (6).png",
+        "ELDER FLAME":          "fire (6).png",
+
+        // ═══ Trial bosses ═══
+        "ARCANE SENTINEL":       "corrupted_guardian.png",
+        "LICH KING":             "mutated (5).png",
+        "SHADOW STALKER":        "hybrides (1).png",
+        "VOID ASSASSIN":         "hybrides (4).png",
+        "IRON BODY GRANDMASTER": "blood_reaver.png",
+        "ANCIENT WURM":          "earth (3).png",
+        "SOUL EATER":            "hollow_seraph.png",
+        "ABYSSAL WHISPER":       "highlevelbosses (12).png",
+        "ELEMENTAL PRIMORDIAL":  "highlevelbosses (10).png",
+        "PRIME ELEMENT":         "highlevelbosses (13).png",
+        "VOID NECROMANCER":      "hybrides (5).png",
+        "CHRONOS WARDEN":        "corrupted_guardian.png",
+        "TIME EATER":            "midlevelbosses (4).png",
+        "HEAVENLY GUARDIAN":     "hollow_seraph.png",
+        "SERAPHIM PRIME":        "hollow_seraph.png",
+        "FOREST ANCESTOR":       "earth (4).png",
+        "GAIA SENTINEL":         "earth (5).png",
+        "GOLDEN GOLEM":          "gloom_brute.png",
+        "TREASURE HOARDER":      "calamaties (6).png",
+        "SOUND REAPER":          "mutated (7).png",
+        "MAESTRO OF VOID":       "hybrides (6).png",
+        // genuinely mechanical bosses keep the mecha family
+        "CLOCKWORK TITAN":       "boss_0_S.png",
+        "MECH GOD":              "boss_3_S.png",
+        "DEMON LORD":            "hybrides (7).png",
+        "PRIMORDIAL EVIL":       "calamaties (2).png",
+        "LEVIATHAN":             "water (7).png",
+        "LEVIATHAN SPAWN ALPHA": "water (4).png",
+        "INFERNAL OVERLORD":     "fire (5).png",
+        "PRIMORDIAL FLAME":      "fire (8).png",
+        "PERMAFROST TITAN":      "ice (2).png",
 }
 
 func GetCharacterSpritePath(class string, index int, assetsPath string) string {
-	list, ok := CharacterSprites[normalizeClassKey(class)]
-	if !ok {
-		list = CharacterSprites["FIGHTER"]
-	}
-	filename := list[index%len(list)]
-	return filepath.Join(assetsPath, "rpgasset", "characters", filename)
+        list, ok := CharacterSprites[normalizeClassKey(class)]
+        if !ok {
+                list = CharacterSprites["FIGHTER"]
+        }
+        filename := list[index%len(list)]
+        return filepath.Join(assetsPath, "rpgasset", "characters", filename)
 }
 
 // GetCharacterSpriteFile returns just the sprite FILENAME (without path)
 // for a given class + spriteIndex. Used by the renderer to look up the
 // sprite's default facing direction via GetSpriteFacing().
 func GetCharacterSpriteFile(class string, index int, assetsPath string) string {
-	list, ok := CharacterSprites[normalizeClassKey(class)]
-	if !ok {
-		list = CharacterSprites["FIGHTER"]
-	}
-	return list[index%len(list)]
+        list, ok := CharacterSprites[normalizeClassKey(class)]
+        if !ok {
+                list = CharacterSprites["FIGHTER"]
+        }
+        return list[index%len(list)]
 }
 
 // normalizeClassKey mirrors portrait.go's normalization (ToUpper + trim).
@@ -721,7 +463,7 @@ func GetCharacterSpriteFile(class string, index int, assetsPath string) string {
 // registry key and silently fell back to FIGHTER, so the intro card showed
 // the hero's real class sprite and every battle card a fighter instead.
 func normalizeClassKey(class string) string {
-	return strings.ToUpper(strings.TrimSpace(class))
+        return strings.ToUpper(strings.TrimSpace(class))
 }
 
 // GetEnemySpritePath picks the sprite PNG for an enemy.
@@ -1184,33 +926,27 @@ var SummonSpriteFacing = map[string]string{
         "giant.png": "RIGHT", // giant_idle.gif = LEFT, but giant.png faces RIGHT
 }
 
-// 💡 FIX 2026-08-07: Side-based facing rule (Spec 1C).
-// Replaces ShouldFlipForPvE + ShouldFlipForPvPRight with a single function.
-// Left-side entities must face RIGHT; Right-side entities must face LEFT.
-// CENTER (symmetric) sprites are NOT flipped - harmless either way, and
-// avoids flipping mislabeled CENTER sprites that actually face a direction.
-//
-// flipForSide returns true if the sprite needs horizontal flipping to face
-// the correct direction for its screen side.
+// flipForSide is the SUMMON facing rule (summon art is mixed-direction and
+// is described by SummonSpriteFacing / SpriteFacing). Left-side summons must
+// face RIGHT, right-side summons must face LEFT; CENTER never flips.
+// Players and enemies do NOT use this - see the two helpers below.
 func flipForSide(filename string, isLeftSide bool) bool {
-        facing := GetSpriteFacing(filename)
-        if isLeftSide {
-                return facing == "LEFT" // flip LEFT→RIGHT; RIGHT and CENTER stay
-        }
-        return facing == "RIGHT" // flip RIGHT→LEFT; LEFT and CENTER stay
+	facing := GetSpriteFacing(filename)
+	if isLeftSide {
+		return facing == "LEFT" // flip LEFT→RIGHT; RIGHT and CENTER stay
+	}
+	return facing == "RIGHT" // flip RIGHT→LEFT; LEFT and CENTER stay
 }
 
-// ShouldFlipForPvE returns true if the sprite should be flipped horizontally
-// so it faces RIGHT (toward enemies on the right side of the screen).
-func ShouldFlipForPvE(filename string) bool {
-        return flipForSide(filename, true)
-}
+// flipPlayerForSide: every player sprite file natively faces RIGHT (toward
+// the enemies on the right). A player on the LEFT is drawn as-is; a player
+// on the RIGHT (PvP opponent) is mirrored to face left.
+func flipPlayerForSide(isLeftSide bool) bool { return !isLeftSide }
 
-// ShouldFlipForPvPRight returns true if the sprite should be flipped so it
-// faces LEFT (toward the left player).
-func ShouldFlipForPvPRight(filename string) bool {
-        return flipForSide(filename, false)
-}
+// flipEnemyForSide: every enemy sprite file natively faces LEFT (toward the
+// players on the left). An enemy on the RIGHT is drawn as-is; one on the
+// LEFT is mirrored to face right.
+func flipEnemyForSide(isLeftSide bool) bool { return isLeftSide }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💡 VISUAL AUDIT FIXES 2026-09-11 (rendered-combination inspection round)

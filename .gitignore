@@ -34,3 +34,5 @@ bot-generation-test
 *.bak
 *.bak.*
 *.bak-*
+
+youtube_cookies.txt
